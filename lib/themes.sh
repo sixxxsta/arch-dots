@@ -6,15 +6,46 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/utils.sh"
 
+backup_theme_target() {
+    local target="$1"
+    local backup
+
+    if [ ! -e "$target" ] && [ ! -L "$target" ]; then
+        return 0
+    fi
+
+    backup="$target.backup-$(date +%Y%m%d_%H%M%S)"
+    if [ -e "$backup" ] || [ -L "$backup" ]; then
+        log_error "Theme configuration backup already exists: $backup"
+        return 1
+    fi
+
+    if ! mv -- "$target" "$backup"; then
+        log_error "Could not back up theme configuration: $target"
+        return 1
+    fi
+
+    log_warn "Existing theme configuration backed up to: $backup"
+}
+
 # Apply gsettings (handles both sudo and non-sudo cases)
 apply_gsettings() {
     local user=$(detect_user)
     local user_id=$(id -u "$user")
 
+    if ! command_exists gsettings; then
+        log_warn "gsettings is unavailable; GTK settings files still provide the configured theme"
+        return 0
+    fi
+
     if [ "$EUID" -eq 0 ]; then
-        sudo -u "$user" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$user_id/bus" gsettings "$@" 2>/dev/null || true
+        if ! sudo -u "$user" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$user_id/bus" gsettings "$@"; then
+            log_warn "Could not apply live GTK setting with gsettings: $*"
+        fi
     else
-        gsettings "$@" 2>/dev/null || true
+        if ! gsettings "$@"; then
+            log_warn "Could not apply live GTK setting with gsettings: $*"
+        fi
     fi
 }
 
@@ -29,7 +60,7 @@ apply_gtk_theme() {
     apply_gsettings set org.gnome.desktop.interface font-name 'Inter Variable 10'
     apply_gsettings set org.gnome.desktop.interface cursor-size 24
 
-    log_success "GTK theme settings applied"
+    log_success "GTK theme configured; live settings are applied when a user session is available"
 }
 
 # Create GTK2 configuration
@@ -39,7 +70,8 @@ create_gtk2_config() {
 
     log_info "Creating GTK2 configuration..."
 
-    cat > "$gtkrc" << 'EOFGTK2'
+    backup_theme_target "$gtkrc" || return 1
+    cat > "$gtkrc" << 'EOFGTK2' || return 1
 gtk-theme-name="catppuccin-mocha-mauve-standard+default"
 gtk-icon-theme-name="Tela-purple-dark"
 gtk-font-name="Inter Variable 10"
@@ -50,7 +82,7 @@ EOFGTK2
     # Fix ownership if running as root
     if [ "$EUID" -eq 0 ]; then
         local user=$(detect_user)
-        chown "$user:$user" "$gtkrc"
+        chown "$user:$user" "$gtkrc" || return 1
     fi
 
     log_success "GTK2 configuration created"
@@ -63,9 +95,10 @@ set_cursor_theme() {
 
     log_info "Setting default cursor theme..."
 
-    mkdir -p "$icons_dir"
+    mkdir -p "$icons_dir" || return 1
+    backup_theme_target "$icons_dir/index.theme" || return 1
 
-    cat > "$icons_dir/index.theme" << 'EOFCURSOR'
+    cat > "$icons_dir/index.theme" << 'EOFCURSOR' || return 1
 [Icon Theme]
 Inherits=Bibata-Modern-Ice
 EOFCURSOR
@@ -73,7 +106,7 @@ EOFCURSOR
     # Fix ownership if running as root
     if [ "$EUID" -eq 0 ]; then
         local user=$(detect_user)
-        chown -R "$user:$user" "$user_home/.icons"
+        chown -R "$user:$user" "$user_home/.icons" || return 1
     fi
 
     log_success "Default cursor theme set"
@@ -86,7 +119,8 @@ create_xresources() {
 
     log_info "Creating Xresources for cursor..."
 
-    cat > "$xresources" << 'EOFXRES'
+    backup_theme_target "$xresources" || return 1
+    cat > "$xresources" << 'EOFXRES' || return 1
 Xcursor.theme: Bibata-Modern-Ice
 Xcursor.size: 24
 EOFXRES
@@ -94,7 +128,7 @@ EOFXRES
     # Fix ownership if running as root
     if [ "$EUID" -eq 0 ]; then
         local user=$(detect_user)
-        chown "$user:$user" "$xresources"
+        chown "$user:$user" "$xresources" || return 1
     fi
 
     log_success "Xresources created"
@@ -111,35 +145,24 @@ setup_wallpapers() {
     log_info "Setting up wallpapers..."
 
     local wallpaper_source="$repo_dir/assets/wallpapers/main-wallpaper.jpg"
-    local fallback_wallpaper_source="$repo_dir/assets/wallpapers/forest-wallpaper.png"
-    local legacy_wallpaper_source="$repo_dir/assets/wallpapers/wallpaper.png"
-
-    if [ ! -f "$wallpaper_source" ] && [ -f "$fallback_wallpaper_source" ]; then
-        wallpaper_source="$fallback_wallpaper_source"
-    fi
-
-    if [ ! -f "$wallpaper_source" ] && [ -f "$legacy_wallpaper_source" ]; then
-        wallpaper_source="$legacy_wallpaper_source"
-    fi
-
     if [ ! -f "$wallpaper_source" ]; then
-        log_warn "Default wallpaper not found, skipping"
-        return 0
+        log_error "Required default wallpaper not found: $wallpaper_source"
+        return 1
     fi
 
     # Setup for Hyprland
     if [ "$install_hyprland" = "true" ]; then
         local hypr_wallpaper_dir="$user_home/.config/hypr/wallpapers"
-        mkdir -p "$hypr_wallpaper_dir"
-        ln -sf "$wallpaper_source" "$hypr_wallpaper_dir/main-wallpaper.jpg"
-        ln -sf "$wallpaper_source" "$hypr_wallpaper_dir/main-wallpaper.png"
-        ln -sf "$wallpaper_source" "$hypr_wallpaper_dir/wallpaper.png"
+        mkdir -p "$hypr_wallpaper_dir" || return 1
+        ln -sf "$wallpaper_source" "$hypr_wallpaper_dir/main-wallpaper.jpg" || return 1
+        ln -sf "$wallpaper_source" "$hypr_wallpaper_dir/main-wallpaper.png" || return 1
+        ln -sf "$wallpaper_source" "$hypr_wallpaper_dir/wallpaper.png" || return 1
 
         if [ "$EUID" -eq 0 ]; then
-            chown -h "$user:$user" "$hypr_wallpaper_dir/main-wallpaper.jpg"
-            chown -h "$user:$user" "$hypr_wallpaper_dir/main-wallpaper.png"
-            chown -h "$user:$user" "$hypr_wallpaper_dir/wallpaper.png"
-            chown "$user:$user" "$hypr_wallpaper_dir"
+            chown -h "$user:$user" "$hypr_wallpaper_dir/main-wallpaper.jpg" || return 1
+            chown -h "$user:$user" "$hypr_wallpaper_dir/main-wallpaper.png" || return 1
+            chown -h "$user:$user" "$hypr_wallpaper_dir/wallpaper.png" || return 1
+            chown "$user:$user" "$hypr_wallpaper_dir" || return 1
         fi
 
         log_success "Hyprland wallpaper linked"
@@ -147,20 +170,13 @@ setup_wallpapers() {
 
     # Setup for Niri
     if [ "$install_niri" = "true" ]; then
-        local niri_wallpaper_dir="$user_home/.config/niri/wallpapers"
-        mkdir -p "$niri_wallpaper_dir"
-        ln -sf "$wallpaper_source" "$niri_wallpaper_dir/main-wallpaper.jpg"
-        ln -sf "$wallpaper_source" "$niri_wallpaper_dir/main-wallpaper.png"
-        ln -sf "$wallpaper_source" "$niri_wallpaper_dir/wallpaper.png"
-
-        if [ "$EUID" -eq 0 ]; then
-            chown -h "$user:$user" "$niri_wallpaper_dir/main-wallpaper.jpg"
-            chown -h "$user:$user" "$niri_wallpaper_dir/main-wallpaper.png"
-            chown -h "$user:$user" "$niri_wallpaper_dir/wallpaper.png"
-            chown "$user:$user" "$niri_wallpaper_dir"
+        local deployed_wallpaper="$user_home/.config/donarch/assets/wallpapers/main-wallpaper.jpg"
+        if [ ! -f "$deployed_wallpaper" ]; then
+            log_error "Default wallpaper is not available at the Niri startup path: $deployed_wallpaper"
+            return 1
         fi
 
-        log_success "Niri wallpaper linked"
+        log_success "Niri default wallpaper is available at $deployed_wallpaper"
     fi
 }
 
@@ -172,11 +188,11 @@ apply_themes() {
 
     log_step "Applying Themes"
 
-    apply_gtk_theme
-    create_gtk2_config
-    set_cursor_theme
-    create_xresources
-    setup_wallpapers "$repo_dir" "$install_hyprland" "$install_niri"
+    apply_gtk_theme || return 1
+    create_gtk2_config || return 1
+    set_cursor_theme || return 1
+    create_xresources || return 1
+    setup_wallpapers "$repo_dir" "$install_hyprland" "$install_niri" || return 1
 
     log_success "Themes applied successfully"
     echo ""

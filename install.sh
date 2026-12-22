@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # DonArch Installer
-# Don's Arch Configurations for Hyprland & Niri with DankMaterialShell
+# Arch Dots fixed Niri and DankMaterialShell profile
 
 set -euo pipefail
 
@@ -15,17 +15,12 @@ source "$REPO_DIR/lib/hardware.sh"
 source "$REPO_DIR/lib/dotfiles.sh"
 source "$REPO_DIR/lib/themes.sh"
 source "$REPO_DIR/lib/greeter.sh"
-source "$REPO_DIR/lib/dcli.sh"
 
 # Installation state variables
 INSTALL_HYPRLAND=false
-INSTALL_NIRI=false
-INSTALL_DCLI=false
-SELECTED_SHELL="dms"  # Default to DMS
-OPTIONAL_APPS=()
+INSTALL_NIRI=true
 DRY_RUN=false
 DEFAULTS_MODE=false
-CREATE_CONFIG_BACKUP=false
 AUR_HELPER=""
 
 usage() {
@@ -61,8 +56,9 @@ show_welcome() {
     cat << 'EOF'
 This installer will set up Beautiful Dots configurations for:
   • Niri - Scrollable-tiling Wayland compositor
-    • Desktop Shell - DMS (recommended) or Noctalia
-  • Catppuccin Mocha theme across all applications
+  • DankMaterialShell (DMS) desktop shell
+  • Zen Browser
+  • Catppuccin Mocha theme across supported applications
   • Zsh and a minimal Neovim configuration
   • Automatic AMD, Intel, and NVIDIA graphics support
   • CPU microcode for Intel and AMD processors
@@ -71,13 +67,12 @@ The installer will:
   1. Check your system requirements
   2. Fully update the system before installing packages
   3. Detect hardware and select matching graphics drivers and CPU microcode
-  4. Install the Niri compositor and selected desktop shell
-  5. Install required packages and optional applications
-  6. Install the greetd/regreet login screen
-  7. Deploy configuration files (via symlinks)
-  8. Apply themes and set up the display manager
+  4. Install Niri, DMS, and the fixed application set
+  5. Install the greetd/regreet login screen
+  6. Deploy configuration files (via symlinks)
+  7. Apply themes, wallpapers, and set up the display manager
 
-Existing config targets are backed up before replacement; a full ~/.config backup is optional.
+Existing configuration targets are backed up before replacement.
 
 EOF
 
@@ -87,7 +82,7 @@ EOF
     fi
 
     if [ "$DEFAULTS_MODE" = true ]; then
-        log_info "Defaults mode: recommended choices will be applied without optional apps or dcli"
+        log_info "Fixed Niri + DMS profile selected; confirmation skipped"
         return
     fi
 
@@ -96,153 +91,6 @@ EOF
         log_info "Installation cancelled"
         exit 0
     fi
-}
-
-# User selection menu for compositors
-select_compositors() {
-    log_step "Compositor Selection"
-
-    # Hyprland temporarily disabled - only Niri available
-    log_info "Hyprland configuration is currently being reworked."
-    log_info "Only Niri is available for installation at this time."
-    echo ""
-
-    INSTALL_HYPRLAND=false
-    INSTALL_NIRI=true
-
-    log_info "Selected compositor: Niri"
-    echo ""
-}
-
-# User selection menu for shell (dms or noctalia)
-select_shell() {
-    log_step "Desktop Shell Selection"
-
-    if [ "$DEFAULTS_MODE" = true ]; then
-        SELECTED_SHELL="dms"
-        log_info "Defaults mode selected Dank Material Shell (DMS)"
-        return
-    fi
-
-    echo "Which desktop shell would you like to use?"
-    echo ""
-    echo "1) Dank Material Shell (DMS) (Recommended) - Feature-rich"
-    echo "2) Noctalia Shell - Legacy compatibility"
-    echo ""
-
-    local choice
-    while true; do
-        read -p "Enter your choice (1-2) [default: 1]: " choice
-        # Default to 1 if empty
-        choice=${choice:-1}
-        case $choice in
-            1)
-                SELECTED_SHELL="dms"
-                break
-                ;;
-            2)
-                SELECTED_SHELL="noctalia"
-                break
-                ;;
-            *)
-                log_error "Invalid choice. Please enter 1 or 2."
-                ;;
-        esac
-    done
-
-    echo ""
-    if [ "$SELECTED_SHELL" = "dms" ]; then
-        log_info "Selected shell: Dank Material Shell (DMS)"
-    else
-        log_info "Selected shell: Noctalia Shell"
-    fi
-    echo ""
-}
-
-# User selection menu for optional apps
-select_optional_apps() {
-    log_step "Optional Applications"
-
-    if [ "$DEFAULTS_MODE" = true ]; then
-        OPTIONAL_APPS=()
-        log_info "Defaults mode skips optional applications"
-        return
-    fi
-
-    echo "Select optional applications to install (enter numbers separated by spaces, or press Enter to skip):"
-    echo ""
-    echo "1) Zen Browser (privacy-focused browser)"
-    echo "2) Zed (modern code editor)"
-    echo "3) Helix (modal text editor)"
-    echo ""
-
-    read -p "Enter your choices (e.g., '1 3' or just Enter to skip): " choices
-
-    # Parse selections
-    for choice in $choices; do
-        case $choice in
-            1) OPTIONAL_APPS+=("zen-browser-bin") ;;
-            2) OPTIONAL_APPS+=("zed") ;;
-            3) OPTIONAL_APPS+=("helix") ;;
-            *) log_warn "Invalid choice '$choice' ignored" ;;
-        esac
-    done
-
-    echo ""
-    if [ ${#OPTIONAL_APPS[@]} -gt 0 ]; then
-        log_info "Selected optional applications:"
-        for app in "${OPTIONAL_APPS[@]}"; do
-            echo "  • $app"
-        done
-    else
-        log_info "No optional applications selected"
-    fi
-    echo ""
-}
-
-# Ask user if they want dcli integration
-select_dcli() {
-    if [ "$DEFAULTS_MODE" = true ]; then
-        INSTALL_DCLI=false
-        log_info "Defaults mode skips optional dcli integration"
-        return
-    fi
-
-    clear
-    if prompt_dcli_installation; then
-        INSTALL_DCLI=true
-        log_info "dcli will be installed and configured"
-    else
-        INSTALL_DCLI=false
-        log_info "Skipping dcli installation"
-    fi
-    echo ""
-}
-
-# Backup confirmation
-confirm_backup() {
-    log_step "Configuration Backup"
-
-    if [ "$DEFAULTS_MODE" = true ]; then
-        CREATE_CONFIG_BACKUP=false
-        log_info "Defaults mode skips the full ~/.config backup; individual existing targets are still preserved"
-        return
-    fi
-
-    log_info "Choose a full ~/.config backup; existing config targets are also preserved individually"
-    echo ""
-
-    if prompt_yes_no "Create backup of existing configurations?" "y"; then
-        CREATE_CONFIG_BACKUP=true
-        if [ "$DRY_RUN" = true ]; then
-            log_info "Dry-run: would create a full ~/.config backup"
-        elif ! backup_existing_configs; then
-            log_warn "Full backup could not be created; individual config targets will still be preserved"
-        fi
-    else
-        log_info "Skipping the full backup; existing config targets will still be backed up individually"
-    fi
-    echo ""
 }
 
 print_package_list() {
@@ -266,17 +114,11 @@ show_install_plan() {
     echo "  - Configure greetd/regreet and Niri session before enabling the login manager"
     echo "  - Verify the NVIDIA kernel module; attempt a DKMS rebuild if it is missing"
     echo "  - Enable PipeWire user audio services"
-    if [ "$CREATE_CONFIG_BACKUP" = true ]; then
-        echo "  - Back up ~/.config"
-    fi
+    echo "  - Verify Niri, DMS, the Catppuccin theme, and wallpaper startup"
     echo "  - Preserve any existing config target before replacing it with a symlink"
     echo "  - Deploy Niri, Zsh, Neovim, Kitty, and theme configuration under ~/.config"
     echo "  - Link the Zsh startup file to ~/.zshrc"
-    if [ "$DEFAULTS_MODE" = true ]; then
-        echo "  - Set Zsh as the login shell"
-    else
-        echo "  - Offer to set Zsh as the login shell (requires your confirmation)"
-    fi
+    echo "  - Set Zsh as the login shell"
     echo "  - Apply GTK theme settings and write GTK2/cursor configuration"
     echo "  - Add the update checker to ~/.local/bin and a user systemd timer"
     echo "  - Configure a daily update check (notifications only; no packages are installed)"
@@ -288,15 +130,8 @@ show_install_plan() {
     print_package_list "$REPO_DIR/packages/login.txt" "Login manager"
     print_package_list "$REPO_DIR/packages/apps-required.txt" "Required applications"
 
-    if [ "$SELECTED_SHELL" = "dms" ]; then
-        echo ""
-        echo "  Desktop shell: quickshell, dms-shell-git (AUR)"
-        echo "  Conflicts removed if installed: noctalia-shell, noctalia-qs"
-    else
-        echo ""
-        echo "  Desktop shell: noctalia-shell (AUR)"
-        echo "  Conflicts removed if installed: dms-shell-git, quickshell"
-    fi
+    echo ""
+    echo "  Desktop shell: quickshell, dms-shell-git (AUR)"
 
     if [ -n "$CPU_MICROCODE_PACKAGE" ]; then
         echo ""
@@ -316,22 +151,8 @@ show_install_plan() {
         echo "  Kernel headers: ${NVIDIA_HEADERS[*]}"
     fi
 
-    if [ "${#OPTIONAL_APPS[@]}" -gt 0 ]; then
-        echo ""
-        echo "  Optional applications:"
-        printf '    - %s\n' "${OPTIONAL_APPS[@]}"
-    fi
-
-    if [ "$INSTALL_DCLI" = true ]; then
-        echo ""
-        echo "  dcli integration: enabled"
-    fi
     echo ""
-    if [ "$DEFAULTS_MODE" = true ]; then
-        log_info "Run 'bash install.sh --defaults' to apply this plan"
-    else
-        log_info "Run 'bash install.sh' to apply this plan"
-    fi
+    log_info "Run 'bash install.sh --defaults' to skip the installer's initial confirmation"
 }
 
 # Validate Niri configuration after deployment
@@ -339,6 +160,11 @@ validate_niri_configuration() {
     local user_home
     user_home="$(get_user_home)"
     local niri_config="$user_home/.config/niri/config.kdl"
+    local dms_settings="$user_home/.config/DankMaterialShell/settings.json"
+    local dms_theme="$user_home/.config/DankMaterialShell/themes/catppuccin/theme.json"
+    local niri_startup="$user_home/.config/niri/startup.kdl"
+    local dms_startup="$user_home/.config/niri/dms/startup.kdl"
+    local wallpaper="$user_home/.config/donarch/assets/wallpapers/main-wallpaper.jpg"
 
     if [ "$INSTALL_NIRI" != true ]; then
         return 0
@@ -361,6 +187,38 @@ validate_niri_configuration() {
     fi
 
     log_success "Niri configuration is valid"
+
+    if ! command_exists dms; then
+        log_error "DMS command not found after installing the fixed desktop profile"
+        return 1
+    fi
+
+    if ! command_exists swaybg || [ ! -f "$wallpaper" ]; then
+        log_error "Niri wallpaper support is incomplete (swaybg or the default wallpaper is missing)"
+        return 1
+    fi
+    if ! grep -Fq 'swaybg -i' "$niri_startup" || ! grep -Fq 'spawn-at-startup "dms" "run"' "$dms_startup"; then
+        log_error "Niri does not have the expected DMS or wallpaper startup commands"
+        return 1
+    fi
+
+    if ! command_exists jq || [ ! -f "$dms_settings" ] || [ ! -f "$dms_theme" ]; then
+        log_error "DMS settings or the Catppuccin theme were not deployed"
+        return 1
+    fi
+
+    if ! jq -e --arg theme "$dms_theme" \
+        '.customThemeFile == $theme and (.barConfigs | length == 1) and .barConfigs[0].screenPreferences == ["all"]' \
+        "$dms_settings" >/dev/null; then
+        log_error "DMS settings are invalid or do not use the fixed universal theme and bar"
+        return 1
+    fi
+    if ! jq -e . "$dms_theme" >/dev/null; then
+        log_error "The deployed Catppuccin DMS theme is not valid JSON"
+        return 1
+    fi
+
+    log_success "DMS theme, universal bar, and Niri wallpaper are ready"
     return 0
 }
 
@@ -368,16 +226,20 @@ validate_niri_configuration() {
 post_install() {
     log_step "Post-Installation"
 
-    # Keep interactive installs opt-in; defaults mode follows the documented Zsh setup.
-    if command_exists zsh; then
-        echo ""
-        if [ "$DEFAULTS_MODE" = true ]; then
-            sudo chsh -s "$(command -v zsh)" "$(detect_user)"
-            log_success "Default shell set to Zsh"
-        elif prompt_yes_no "Set Zsh as your default shell?" "y"; then
-            sudo chsh -s "$(command -v zsh)" "$(detect_user)"
-            log_success "Default shell set to Zsh"
-        fi
+    if ! command_exists zsh; then
+        log_error "Zsh is missing after installing the fixed application set"
+        return 1
+    fi
+
+    local user
+    local current_shell
+    user="$(detect_user)"
+    current_shell="$(getent passwd "$user" | cut -d: -f7)"
+    if [ "$current_shell" != "$(command -v zsh)" ]; then
+        sudo chsh -s "$(command -v zsh)" "$user"
+        log_success "Default shell set to Zsh"
+    else
+        log_info "Zsh is already the default shell"
     fi
 
     echo ""
@@ -387,18 +249,11 @@ post_install() {
     echo ""
     echo -e "${CYAN}Next Steps:${NC}"
     echo "  1. Reboot your system to activate the display manager"
-    echo "  2. At the login screen, select your preferred session:"
-    [ "$INSTALL_HYPRLAND" = true ] && echo "     • Hyprland"
-    [ "$INSTALL_NIRI" = true ] && echo "     • Niri"
-    echo "  3. Log in and enjoy your beautiful desktop!"
-    echo "  4. After logging in, run 'bash scripts/doctor.sh' from this repository"
+    echo "  2. Log in to the Niri session"
+    echo "  3. After logging in, run 'bash scripts/doctor.sh' from this repository"
     echo ""
     echo -e "${CYAN}Key Bindings:${NC}"
-    if [ "$SELECTED_SHELL" = "dms" ]; then
-        echo "  • Super+Space    - Application launcher (DMS)"
-    else
-        echo "  • Super+Space    - Application launcher (Noctalia)"
-    fi
+    echo "  • Super+Space    - Application launcher (DMS)"
     echo "  • Super+T        - Terminal (kitty)"
     echo "  • Super+Q        - Close window"
     echo "  • Super+F        - File manager (nemo)"
@@ -408,28 +263,12 @@ post_install() {
     echo "  Edit files in the repo and changes will apply immediately"
     echo ""
 
-    if [ "$INSTALL_DCLI" = true ]; then
-        echo -e "${CYAN}dcli Configuration:${NC}"
-        echo "  dcli config location: ~/.config/arch-config"
-        echo "  Run 'dcli status' to view your configuration"
-        echo "  Run 'dcli repo init' to set up git tracking (recommended)"
-        echo ""
-    fi
-
     echo -e "${YELLOW}Tip:${NC} Keep this repository to update configs and run update!"
     echo ""
     print_separator
     echo ""
 
-    if [ "$DEFAULTS_MODE" = true ]; then
-        log_info "Defaults mode does not reboot automatically; reboot when you are ready"
-    elif prompt_yes_no "Reboot now?" "n"; then
-        log_info "Rebooting..."
-        sleep 2
-        sudo reboot
-    else
-        log_info "Remember to reboot before using the new desktop environment"
-    fi
+    log_info "Reboot when you are ready to start the new desktop session"
 }
 
 # Main installation flow
@@ -444,6 +283,10 @@ main() {
             AUR_HELPER=paru
         elif command_exists yay; then
             AUR_HELPER=yay
+        elif command_exists pikaur; then
+            AUR_HELPER=pikaur
+        elif command_exists pakku; then
+            AUR_HELPER=pakku
         else
             log_warn "No AUR helper found; package preview is still available"
         fi
@@ -452,18 +295,10 @@ main() {
         run_all_checks || die "System checks failed"
     fi
 
-    detect_hardware "$REPO_DIR" || die "Hardware could not be identified safely"
-
-    # User selections
-    select_compositors
-    select_shell
-    select_optional_apps
-    select_dcli
-
-    # Confirm backup
-    confirm_backup
+    log_info "Fixed profile: Niri + DMS + Zen Browser"
 
     if [ "$DRY_RUN" = true ]; then
+        detect_hardware "$REPO_DIR" || die "Hardware could not be identified safely"
         show_install_plan
         return 0
     fi
@@ -473,21 +308,18 @@ main() {
 
     # Install packages
     install_core_packages "$REPO_DIR" || die "Failed to install core packages"
+    detect_hardware "$REPO_DIR" || die "Hardware could not be identified safely"
     install_compositor_packages "$REPO_DIR" "$INSTALL_HYPRLAND" "$INSTALL_NIRI" || die "Failed to install compositor packages"
     install_theme_packages "$REPO_DIR" || die "Failed to install theme packages"
     install_login_packages "$REPO_DIR" || die "Failed to install login manager packages"
     
     install_hardware_support || die "Failed to install detected hardware support"
     
-    install_shell_packages "$REPO_DIR" "$SELECTED_SHELL" || die "Failed to install shell packages"
+    install_dms_packages || die "Failed to install DMS"
     install_required_apps "$REPO_DIR" || die "Failed to install required applications"
 
-    if [ ${#OPTIONAL_APPS[@]} -gt 0 ]; then
-        install_optional_apps "$REPO_DIR" "${OPTIONAL_APPS[@]}"
-    fi
-
     # Deploy configurations
-    deploy_configurations "$REPO_DIR" "$INSTALL_HYPRLAND" "$INSTALL_NIRI" "$SELECTED_SHELL" || die "Failed to deploy configurations"
+    deploy_configurations "$REPO_DIR" "$INSTALL_HYPRLAND" "$INSTALL_NIRI" || die "Failed to deploy configurations"
 
     # Validate compositor configuration
     validate_niri_configuration || die "Failed to validate Niri configuration"
@@ -496,12 +328,7 @@ main() {
     apply_themes "$REPO_DIR" "$INSTALL_HYPRLAND" "$INSTALL_NIRI" || die "Failed to apply themes"
 
     # Setup greeter
-    setup_greeter "$INSTALL_HYPRLAND" "$INSTALL_NIRI" "$SELECTED_SHELL" || die "Failed to setup greeter"
-
-    # Setup dcli if selected
-    if [ "$INSTALL_DCLI" = true ]; then
-        setup_dcli "$(detect_user)" "$REPO_DIR" "$INSTALL_HYPRLAND" "$INSTALL_NIRI" "$SELECTED_SHELL" "${OPTIONAL_APPS[@]}" || log_warn "dcli setup failed, but continuing with installation"
-    fi
+    setup_greeter || die "Failed to setup greetd"
 
     # Post-installation
     post_install

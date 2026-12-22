@@ -34,24 +34,17 @@ cd arch-dots
 # Preview the plan without installing packages or applying configuration
 bash install.sh --dry-run
 
-# Apply the configuration
-bash install.sh
-
-# Apply the recommended profile without selection menus
+# Install the fixed profile without the installer's initial confirmation
 bash install.sh --defaults
 ```
 
-`--defaults` installs Niri with DMS and Zsh, skips optional apps and dcli, configures PipeWire, and does not reboot automatically. DMS requires an installed AUR helper (`paru` or `yay`). Run it as a regular user on an already installed Arch Linux system; Arch itself must be installed separately. An existing Fish installation is not removed automatically.
+The installer always installs one fixed profile: Niri, DMS, Zen Browser, Zsh, Neovim, detected drivers, and the Catppuccin theme. There are no compositor, shell, or app selection menus. `bash install.sh` asks for initial confirmation; `--defaults` skips only that prompt. The package manager may still ask you to confirm the full system upgrade; that confirmation is intentionally not automated. The installer does not reboot automatically. DMS and Zen Browser require an AUR helper (`paru`, `yay`, `pikaur`, or `pakku`). Run it as a regular user on an already installed Arch Linux system; Arch itself must be installed separately. An existing Fish installation is not removed automatically.
 
-Dry-run shows the selected packages and planned actions; it does not replace checking the changes on the target machine. When deploying over existing configuration, files are backed up with a `.backup-*` suffix before replacement.
+Dry-run shows the fixed package set and planned actions; it does not replace checking the changes on the target machine. When deploying over existing configuration, files are backed up with a `.backup-*` suffix before replacement.
 
 ### System checks
 
 After rebooting and logging into Niri, run `bash scripts/doctor.sh` from the repository directory (`doctor` is also available as a Zsh alias). This read-only command checks GPU drivers and Vulkan, CPU microcode, the running kernel and NVIDIA headers, the network service and default route, PipeWire and the default audio output, greetd, Wayland portals, Niri configuration, the bootloader, Secure Boot, and free disk space. It checks audio-device availability but does not play a test sound or verify internet access. Some checks require the relevant session; the command does not install packages or change system settings.
-
-### Optional login screen
-
-The default login manager is greetd + regreet. `bash scripts/enable-pretty-login.sh` is an optional styling setup that switches the system to SDDM; run it only if you intend to replace greetd.
 
 ## Drivers and microcode
 

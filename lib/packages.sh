@@ -173,79 +173,35 @@ install_login_packages() {
     install_package_list "$repo_dir/packages/login.txt" "Login Manager"
 }
 
-# Install DMS packages (legacy - installs both shells)
+# Install the fixed DMS shell profile.
 install_dms_packages() {
-    local repo_dir="$1"
     log_step "Installing DankMaterialShell"
-    install_package_list "$repo_dir/packages/dms.txt" "DMS and Display Manager"
-}
 
-# Install selected shell packages (noctalia or dms)
-install_shell_packages() {
-    local repo_dir="$1"
-    local selected_shell="$2"
-
-    log_step "Installing Desktop Shell"
-
-    # Install shell runtime dependency based on selected shell.
-    # Noctalia uses noctalia-qs, which conflicts with plain quickshell.
-    if [ "$selected_shell" = "dms" ]; then
-        # If switching from Noctalia -> DMS, remove Noctalia first so its deps can be removed.
-        if pacman -Q noctalia-shell >/dev/null 2>&1; then
-            log_info "Detected noctalia-shell; removing it to switch to DMS..."
-            if ! sudo pacman -Rns --noconfirm noctalia-shell; then
-                log_error "Failed to remove noctalia-shell while switching to DMS"
+    local conflicting_package
+    for conflicting_package in noctalia-shell noctalia-qs; do
+        if pacman -Q "$conflicting_package" >/dev/null 2>&1; then
+            log_info "Removing conflicting desktop shell package: $conflicting_package"
+            if ! sudo pacman -R --noconfirm "$conflicting_package"; then
+                log_error "Failed to remove conflicting package: $conflicting_package"
                 return 1
             fi
         fi
+    done
 
-        if pacman -Q noctalia-qs >/dev/null 2>&1; then
-            log_info "Removing conflicting package: noctalia-qs"
-            if ! sudo pacman -Rns --noconfirm noctalia-qs; then
-                log_error "Failed to remove noctalia-qs"
-                return 1
-            fi
-        fi
-
-        log_info "Installing DMS runtime dependency (quickshell)..."
-        if ! sudo pacman -S --needed --noconfirm quickshell; then
-            log_error "Failed to install quickshell for DMS"
-            return 1
-        fi
-    else
-        # If switching from DMS -> Noctalia, remove DMS first so quickshell can be removed.
-        if pacman -Q dms-shell-git >/dev/null 2>&1; then
-            log_info "Detected dms-shell-git; removing it to switch to Noctalia..."
-            if ! sudo pacman -Rns --noconfirm dms-shell-git; then
-                log_error "Failed to remove dms-shell-git while switching to Noctalia"
-                return 1
-            fi
-        fi
-
-        if pacman -Q quickshell >/dev/null 2>&1; then
-            log_info "Removing conflicting package: quickshell"
-            if ! sudo pacman -Rns --noconfirm quickshell; then
-                log_error "Failed to remove quickshell"
-                return 1
-            fi
-        fi
+    log_info "Installing DMS runtime dependency (quickshell)..."
+    if ! sudo pacman -S --needed --noconfirm quickshell; then
+        log_error "Failed to install quickshell for DMS"
+        return 1
     fi
 
-    # Install the selected shell
-    if [ "$selected_shell" = "noctalia" ]; then
-        log_info "Installing Noctalia Shell..."
-        if ! "${AUR_HELPER}" -S --needed --noconfirm "noctalia-shell"; then
-            log_warn "Failed to install noctalia-shell from AUR"
-            return 1
-        fi
-    elif [ "$selected_shell" = "dms" ]; then
-        log_info "Installing Dank Material Shell (DMS)..."
-        if ! "${AUR_HELPER}" -S --needed --noconfirm "dms-shell-git"; then
-            log_warn "Failed to install dms-shell-git from AUR"
-            return 1
-        fi
-    else
-        log_error "Unknown shell selection: $selected_shell"
+    if [ -z "${AUR_HELPER:-}" ]; then
+        log_error "AUR helper is not configured; cannot install DMS"
+        return 1
+    fi
+
+    log_info "Installing Dank Material Shell (DMS)..."
+    if ! "$AUR_HELPER" -S --needed --noconfirm dms-shell-git; then
+        log_error "Failed to install DMS from AUR"
         return 1
     fi
 
@@ -258,28 +214,4 @@ install_required_apps() {
     local repo_dir="$1"
     log_step "Installing Required Applications"
     install_package_list "$repo_dir/packages/apps-required.txt" "Required Applications"
-}
-
-# Install optional apps
-install_optional_apps() {
-    local repo_dir="$1"
-    shift
-    local apps=("$@")
-
-    if [ ${#apps[@]} -eq 0 ]; then
-        log_info "No optional applications selected"
-        return 0
-    fi
-
-    log_step "Installing Optional Applications"
-
-    for app in "${apps[@]}"; do
-        log_info "Installing $app..."
-        "$AUR_HELPER" -S --needed --noconfirm "$app"
-        if [ $? -eq 0 ]; then
-            log_success "$app installed"
-        else
-            log_warn "Failed to install $app, continuing..."
-        fi
-    done
 }

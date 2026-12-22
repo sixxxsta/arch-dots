@@ -33,7 +33,7 @@ systemctl() {
     return 1
 }
 
-setup_greeter false true dms
+setup_greeter
 
 config_line="$(grep -nF 'sudo tee /etc/greetd/config.toml' "$GREETER_TEST_LOG" | cut -d: -f1)"
 session_line="$(grep -nF 'sudo tee /usr/share/wayland-sessions/niri-dms.desktop' "$GREETER_TEST_LOG" | cut -d: -f1)"
@@ -46,7 +46,7 @@ grep -Fq 'Name=Niri (DMS)' "$GREETER_TEST_LOG"
 
 rm -f "$TEST_ROOT/bin/niri-session"
 : > "$GREETER_TEST_LOG"
-if setup_greeter false true dms; then
+if setup_greeter; then
     printf 'Greeter setup should reject a missing Niri session command.\n' >&2
     exit 1
 fi

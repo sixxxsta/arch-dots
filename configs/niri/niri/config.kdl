@@ -283,8 +283,6 @@ layout {
 // which may be more convenient to use.
 // See the binds section below for more spawn examples.
 
-// This line starts waybar, a commonly used bar for Wayland compositors.
-
 overview {
     // Set the backdrop color behind workspaces in the overview
     backdrop-color "#1e1e2e"
@@ -318,7 +316,7 @@ animations {
 
 include "windowrules.kdl"
 include "binds.kdl"
-include "shell-switcher-binds.kdl"
+include "dms/binds.kdl"
 include "outputs.kdl"
-include "shell-switcher-startup.kdl"
+include "dms/startup.kdl"
 include "startup.kdl"

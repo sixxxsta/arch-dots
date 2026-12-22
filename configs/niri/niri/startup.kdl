@@ -1,15 +1,7 @@
-// Start up Commands
-
-spawn-at-startup "sunshine"
-spawn-at-startup "swayidle"
-spawn-at-startup "mako"
-spawn-sh-at-startup "wallpaper=\"$HOME/.local/share/donarch/current-wallpaper\"; if [ ! -f \"$wallpaper\" ]; then wallpaper=\"$HOME/.config/donarch/assets/wallpapers/main-wallpaper.jpg\"; fi; if [ -f \"$wallpaper\" ]; then swaybg -i \"$wallpaper\" -m fill; fi"
-// spawn-sh-at-startup "$HOME/.config/niri/Scripts/zed-resize-fix.sh"
-
-// To run a shell command (with variables, pipes, etc.), use spawn-sh-at-startup:
-// spawn-sh-at-startup "qs -c ~/source/qs/MyAwesomeShell"
+// Niri starts DMS from dms/startup.kdl; this file owns the single wallpaper process.
+spawn-sh-at-startup "wallpaper=\"$HOME/.local/share/donarch/current-wallpaper\"; if [ ! -f \"$wallpaper\" ]; then wallpaper=\"$HOME/.config/donarch/assets/wallpapers/main-wallpaper.jpg\"; fi; if [ -f \"$wallpaper\" ]; then pkill -x swaybg >/dev/null 2>&1 || true; swaybg -i \"$wallpaper\" -m fill; else echo \"Arch Dots wallpaper is missing: $wallpaper\" >&2; fi"
 
 hotkey-overlay {
     // Uncomment this line to disable the "Important Hotkeys" pop-up at startup.
-skip-at-startup
+    skip-at-startup
 }

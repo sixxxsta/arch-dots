@@ -5,6 +5,28 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/utils.sh"
 
+backup_existing_file() {
+    local target="$1"
+    local backup
+
+    if [ ! -e "$target" ] && [ ! -L "$target" ]; then
+        return 0
+    fi
+
+    backup="$target.backup-$(date +%Y%m%d_%H%M%S)"
+    if [ -e "$backup" ] || [ -L "$backup" ]; then
+        log_error "Configuration backup already exists: $backup"
+        return 1
+    fi
+
+    if ! mv -- "$target" "$backup"; then
+        log_error "Could not back up existing configuration: $target"
+        return 1
+    fi
+
+    log_warn "Existing configuration backed up to: $backup"
+}
+
 # Create a symlink, preserving any existing target as a backup.
 create_symlink() {
     local source="$1"
@@ -51,10 +73,13 @@ deploy_assets() {
 
     log_info "Deploying assets..."
 
-    if [ -d "$repo_dir/assets" ]; then
-        create_symlink "$repo_dir/assets" "$config_dir/donarch/assets" || return 1
-        log_success "Assets linked to $config_dir/donarch/assets"
+    if [ ! -d "$repo_dir/assets/wallpapers" ]; then
+        log_error "Wallpaper assets are missing: $repo_dir/assets/wallpapers"
+        return 1
     fi
+
+    create_symlink "$repo_dir/assets" "$config_dir/donarch/assets" || return 1
+    log_success "Assets linked to $config_dir/donarch/assets"
 }
 
 # Deploy shared configurations
@@ -71,68 +96,76 @@ deploy_shared_configs() {
         "nvim"
         "gtk-3.0"
         "gtk-4.0"
-        "noctalia"
-        "shell-switch"
     )
 
     for config in "${shared_configs[@]}"; do
-        if [ -d "$repo_dir/configs/shared/$config" ]; then
-            if [ "$config" = "shell-switch" ]; then
-                log_info "Linking $config..."
-                create_symlink "$repo_dir/configs/shared/$config" "$config_dir/$config" || return 1
+        if [ ! -d "$repo_dir/configs/shared/$config" ]; then
+            log_error "Required shared configuration is missing: $repo_dir/configs/shared/$config"
+            return 1
+        fi
 
-                # Ensure shell-switch binary is available in PATH
-                if [ -f "$repo_dir/configs/shared/$config/shell-switch" ]; then
-                    chmod +x "$repo_dir/configs/shared/$config/shell-switch" 2>/dev/null || true
-                    mkdir -p "$user_home/.local/bin"
-                    create_symlink "$repo_dir/configs/shared/$config/shell-switch" "$user_home/.local/bin/shell-switch" || return 1
-                    log_success "shell-switch linked to $user_home/.local/bin/shell-switch"
-                else
-                    log_warn "shell-switch executable not found in shared config; skipping ~/.local/bin link"
-                fi
-            elif [ "$config" = "zsh" ]; then
-                log_info "Linking Zsh config..."
-                create_symlink "$repo_dir/configs/shared/zsh" "$config_dir/zsh" || return 1
-                create_symlink "$repo_dir/configs/shared/zsh/.zshrc" "$user_home/.zshrc" || return 1
-            else
-                log_info "Linking $config..."
-                create_symlink "$repo_dir/configs/shared/$config" "$config_dir/$config" || return 1
+        if [ "$config" = "zsh" ]; then
+            if [ ! -f "$repo_dir/configs/shared/zsh/.zshrc" ]; then
+                log_error "Required Zsh startup configuration is missing"
+                return 1
             fi
+            log_info "Linking Zsh config..."
+            create_symlink "$repo_dir/configs/shared/zsh" "$config_dir/zsh" || return 1
+            create_symlink "$repo_dir/configs/shared/zsh/.zshrc" "$user_home/.zshrc" || return 1
+        else
+            log_info "Linking $config..."
+            create_symlink "$repo_dir/configs/shared/$config" "$config_dir/$config" || return 1
         fi
     done
 
     # Flameshot needs a user-specific absolute save path, so generate it instead of symlinking.
-    if [ -d "$repo_dir/configs/shared/flameshot" ]; then
-        log_info "Processing flameshot config with path expansion..."
-        mkdir -p "$config_dir/flameshot"
-        if [ -f "$repo_dir/configs/shared/flameshot/flameshot.ini" ]; then
-            sed "s|\$HOME|$user_home|g; s|~|$user_home|g" "$repo_dir/configs/shared/flameshot/flameshot.ini" > "$config_dir/flameshot/flameshot.ini"
-        fi
+    if [ ! -f "$repo_dir/configs/shared/flameshot/flameshot.ini" ]; then
+        log_error "Required Flameshot configuration is missing"
+        return 1
     fi
+    log_info "Processing flameshot config with path expansion..."
+    mkdir -p "$config_dir/flameshot" || return 1
+    backup_existing_file "$config_dir/flameshot/flameshot.ini" || return 1
+    sed "s|\$HOME|$user_home|g; s|~|$user_home|g" "$repo_dir/configs/shared/flameshot/flameshot.ini" > "$config_dir/flameshot/flameshot.ini" || return 1
 
     # Handle Qt configs separately to process $HOME variable
     for qt_config in "qt5ct" "qt6ct"; do
-        if [ -d "$repo_dir/configs/shared/$qt_config" ]; then
-            log_info "Processing $qt_config config with path expansion..."
-            mkdir -p "$config_dir/$qt_config"
-            if [ -f "$repo_dir/configs/shared/$qt_config/${qt_config}.conf" ]; then
-                sed "s|\$HOME|$user_home|g" "$repo_dir/configs/shared/$qt_config/${qt_config}.conf" > "$config_dir/$qt_config/${qt_config}.conf"
-            fi
-            # Copy other files if they exist
-            find "$repo_dir/configs/shared/$qt_config" -type f ! -name "${qt_config}.conf" -exec cp {} "$config_dir/$qt_config/" \; 2>/dev/null || true
+        if [ ! -f "$repo_dir/configs/shared/$qt_config/${qt_config}.conf" ]; then
+            log_error "Required $qt_config configuration is missing"
+            return 1
         fi
+        log_info "Processing $qt_config config with path expansion..."
+        mkdir -p "$config_dir/$qt_config" || return 1
+        backup_existing_file "$config_dir/$qt_config/${qt_config}.conf" || return 1
+        sed "s|\$HOME|$user_home|g" "$repo_dir/configs/shared/$qt_config/${qt_config}.conf" > "$config_dir/$qt_config/${qt_config}.conf" || return 1
+        local source_file
+        local relative_file
+        local target_file
+        while IFS= read -r -d '' source_file; do
+            [ "$source_file" = "$repo_dir/configs/shared/$qt_config/${qt_config}.conf" ] && continue
+            relative_file="${source_file#"$repo_dir/configs/shared/$qt_config/"}"
+            target_file="$config_dir/$qt_config/$relative_file"
+            mkdir -p "$(dirname "$target_file")" || return 1
+            backup_existing_file "$target_file" || return 1
+            cp -- "$source_file" "$target_file" || return 1
+        done < <(find "$repo_dir/configs/shared/$qt_config" -type f -print0)
     done
 
     # Handle fastfetch separately to process $HOME variable
-    if [ -d "$repo_dir/configs/shared/fastfetch" ]; then
-        log_info "Processing fastfetch config with path expansion..."
-        mkdir -p "$config_dir/fastfetch"
-        if [ -f "$repo_dir/configs/shared/fastfetch/config.jsonc" ]; then
-            sed "s|\$HOME|$user_home|g" "$repo_dir/configs/shared/fastfetch/config.jsonc" > "$config_dir/fastfetch/config.jsonc"
-        fi
-        # Copy other fastfetch files if they exist
-        find "$repo_dir/configs/shared/fastfetch" -type f ! -name "config.jsonc" -exec cp {} "$config_dir/fastfetch/" \; 2>/dev/null || true
+    if [ ! -f "$repo_dir/configs/shared/fastfetch/config.jsonc" ]; then
+        log_error "Required Fastfetch configuration is missing"
+        return 1
     fi
+    log_info "Processing fastfetch config with path expansion..."
+    mkdir -p "$config_dir/fastfetch" || return 1
+    backup_existing_file "$config_dir/fastfetch/config.jsonc" || return 1
+    sed "s|\$HOME|$user_home|g" "$repo_dir/configs/shared/fastfetch/config.jsonc" > "$config_dir/fastfetch/config.jsonc" || return 1
+    local fastfetch_file
+    while IFS= read -r -d '' fastfetch_file; do
+        [ "$fastfetch_file" = "$repo_dir/configs/shared/fastfetch/config.jsonc" ] && continue
+        backup_existing_file "$config_dir/fastfetch/${fastfetch_file##*/}" || return 1
+        cp -- "$fastfetch_file" "$config_dir/fastfetch/" || return 1
+    done < <(find "$repo_dir/configs/shared/fastfetch" -type f -print0)
 
     log_success "Shared configurations deployed"
 }
@@ -208,10 +241,13 @@ deploy_niri_configs() {
     log_info "Deploying Niri configurations..."
 
     # Link niri directory
-    if [ -d "$repo_dir/configs/niri/niri" ]; then
-        log_info "Linking Niri configs..."
-        create_symlink "$repo_dir/configs/niri/niri" "$config_dir/niri" || return 1
+    if [ ! -d "$repo_dir/configs/niri/niri" ]; then
+        log_error "Niri configuration directory is missing: $repo_dir/configs/niri/niri"
+        return 1
     fi
+
+    log_info "Linking Niri configs..."
+    create_symlink "$repo_dir/configs/niri/niri" "$config_dir/niri" || return 1
 
     log_success "Niri configurations deployed"
 }
@@ -220,146 +256,105 @@ deploy_niri_configs() {
 merge_dms_configs() {
     local repo_dir="$1"
     local compositor="$2"  # "hyprland" or "niri"
-    local selected_shell="${3:-dms}"  # "dms" or "noctalia"
     local user_home=$(get_user_home)
     local config_dir="$user_home/.config"
     local dms_dir="$config_dir/DankMaterialShell"
+    local base_settings="$repo_dir/configs/shared/DankMaterialShell/settings.json"
+    local compositor_settings="$repo_dir/configs/$compositor/DankMaterialShell/settings.json"
+    local theme_source="$repo_dir/configs/$compositor/DankMaterialShell/themes"
+    local temp_settings
+    local processed_settings
+    local backup=""
 
     log_info "Merging DMS configurations for $compositor..."
 
-    # Check if jq is installed
     if ! command_exists jq; then
-        log_warn "jq not installed, falling back to direct copy"
-        create_symlink "$repo_dir/configs/$compositor/DankMaterialShell" "$dms_dir" || return 1
-        return 0
+        log_error "jq is required to safely merge DMS settings"
+        return 1
     fi
 
-    local base_settings="$repo_dir/configs/shared/DankMaterialShell/settings.json"
-    local compositor_settings="$repo_dir/configs/$compositor/DankMaterialShell/settings.json"
-
-    if [ ! -f "$base_settings" ]; then
-        log_warn "Base DMS settings not found, using compositor settings only"
-        create_symlink "$repo_dir/configs/$compositor/DankMaterialShell" "$dms_dir" || return 1
-        return 0
+    if [ ! -f "$base_settings" ] || [ ! -f "$compositor_settings" ]; then
+        log_error "Required DMS settings are missing for $compositor"
+        return 1
     fi
 
-    if [ ! -f "$compositor_settings" ]; then
-        log_warn "Compositor-specific DMS settings not found, using base settings only"
-        create_symlink "$repo_dir/configs/shared/DankMaterialShell" "$dms_dir" || return 1
-        return 0
+    if [ ! -d "$theme_source" ]; then
+        theme_source="$repo_dir/configs/shared/DankMaterialShell/themes"
+    fi
+    if [ ! -f "$theme_source/catppuccin/theme.json" ]; then
+        log_error "Catppuccin DMS theme is missing: $theme_source/catppuccin/theme.json"
+        return 1
     fi
 
-    # Create DMS directory
-    mkdir -p "$dms_dir"
-
-    # Merge JSON files with jq and replace hardcoded paths
-    jq -s '.[0] * .[1]' "$base_settings" "$compositor_settings" | \
-        sed "s|\$HOME|$user_home|g" | \
-        sed "s|\"customThemeFile\": \"themes/catppuccin/theme.json\"|\"customThemeFile\": \"$dms_dir/themes/catppuccin/theme.json\"|g" | \
-        sed "s|/home/don/bd-configs/assets|$config_dir/donarch/assets|g" | \
-        sed "s|/home/don/.config/arch-config/modules/bdots-hypr|$config_dir/donarch/assets|g" \
-        > "$dms_dir/settings.json"
-
-    # Copy other DMS files from compositor-specific directory
-    if [ -d "$repo_dir/configs/$compositor/DankMaterialShell/themes" ]; then
-        cp -r "$repo_dir/configs/$compositor/DankMaterialShell/themes" "$dms_dir/"
+    mkdir -p "$dms_dir" || return 1
+    if ! cp -R "$theme_source" "$dms_dir/"; then
+        log_error "Could not deploy DMS themes from $theme_source"
+        return 1
     fi
 
-    # Also copy from shared if they exist
-    if [ -d "$repo_dir/configs/shared/DankMaterialShell/themes" ]; then
-        cp -r "$repo_dir/configs/shared/DankMaterialShell/themes" "$dms_dir/" 2>/dev/null || true
+    temp_settings="$(mktemp "$dms_dir/.settings.json.XXXXXX")" || return 1
+    processed_settings="$(mktemp "$dms_dir/.settings.processed.XXXXXX")" || {
+        rm -f -- "$temp_settings"
+        return 1
+    }
+
+    if ! jq -s '.[0] * .[1]' "$base_settings" "$compositor_settings" > "$temp_settings"; then
+        log_error "Could not merge DMS settings"
+        rm -f -- "$temp_settings" "$processed_settings"
+        return 1
     fi
 
-    # Copy any CSS files
-    cp "$repo_dir/configs/shared/DankMaterialShell"/*.css "$dms_dir/" 2>/dev/null || true
-    cp "$repo_dir/configs/$compositor/DankMaterialShell"/*.css "$dms_dir/" 2>/dev/null || true
+    if ! sed "s|\$HOME|$user_home|g; s|\"customThemeFile\": \"themes/catppuccin/theme.json\"|\"customThemeFile\": \"$dms_dir/themes/catppuccin/theme.json\"|g; s|/home/don/bd-configs/assets|$config_dir/donarch/assets|g; s|/home/don/.config/arch-config/modules/bdots-hypr|$config_dir/donarch/assets|g" \
+        "$temp_settings" > "$processed_settings"; then
+        log_error "Could not expand paths in merged DMS settings"
+        rm -f -- "$temp_settings" "$processed_settings"
+        return 1
+    fi
+
+    if ! jq -e --arg theme "$dms_dir/themes/catppuccin/theme.json" \
+        '.customThemeFile == $theme' "$processed_settings" >/dev/null; then
+        log_error "Merged DMS settings do not point to the deployed Catppuccin theme"
+        rm -f -- "$temp_settings" "$processed_settings"
+        return 1
+    fi
+
+    if [ -e "$dms_dir/settings.json" ] || [ -L "$dms_dir/settings.json" ]; then
+        backup="$dms_dir/settings.json.backup-$(date +%Y%m%d_%H%M%S)"
+        if [ -e "$backup" ] || [ -L "$backup" ]; then
+            log_error "DMS settings backup already exists: $backup"
+            rm -f -- "$temp_settings" "$processed_settings"
+            return 1
+        fi
+        if ! mv -- "$dms_dir/settings.json" "$backup"; then
+            log_error "Could not back up existing DMS settings"
+            rm -f -- "$temp_settings" "$processed_settings"
+            return 1
+        fi
+        log_warn "Existing DMS settings backed up to: $backup"
+    fi
+
+    if ! mv -- "$processed_settings" "$dms_dir/settings.json"; then
+        log_error "Could not install merged DMS settings"
+        if [ -n "$backup" ] && { [ -e "$backup" ] || [ -L "$backup" ]; }; then
+            if ! mv -- "$backup" "$dms_dir/settings.json"; then
+                log_error "Could not restore the previous DMS settings from $backup"
+            fi
+        fi
+        rm -f -- "$temp_settings" "$processed_settings"
+        return 1
+    fi
+    rm -f -- "$temp_settings"
+
+    local css_file
+    for css_file in "$repo_dir/configs/shared/DankMaterialShell"/*.css "$repo_dir/configs/$compositor/DankMaterialShell"/*.css; do
+        [ -f "$css_file" ] || continue
+        if ! cp -- "$css_file" "$dms_dir/"; then
+            log_error "Could not deploy DMS stylesheet: $css_file"
+            return 1
+        fi
+    done
 
     log_success "DMS configurations merged"
-}
-
-# Configure shell startup for compositors
-configure_shell_startup() {
-    local repo_dir="$1"
-    local compositor="$2"  # "hyprland" or "niri"
-    local selected_shell="${3:-dms}"
-    local user_home=$(get_user_home)
-    local config_dir="$user_home/.config"
-
-    log_info "Configuring $compositor startup for $selected_shell shell..."
-
-    local shell_name
-    local launch_cmd
-    local launcher_cmd
-
-    shell_name="Dank Material Shell"
-    launch_cmd="dms run"
-    launcher_cmd="dms ipc call spotlight toggle"
-
-    if [ "$compositor" = "hyprland" ]; then
-        # Create hyprland shell startup config
-        local hypr_config_dir="$config_dir/hypr"
-        mkdir -p "$hypr_config_dir"
-
-        # Generate shell-start.conf
-        cat > "$hypr_config_dir/shell-start.conf" << EOF
-# Shell Switcher - Startup Configuration
-# This file is managed by shell-switch - manual edits will be overwritten
-# Current shell: ${shell_name}
-
-    exec-once = dms run
-EOF
-
-        # Generate shell-binds.conf
-        cat > "$hypr_config_dir/shell-binds.conf" << EOF
-# Shell Switcher - Keybindings
-# This file is managed by shell-switch - manual edits will be overwritten
-# Current shell: ${shell_name}
-
-# Application launcher
-    bind = SUPER, Space, exec, dms ipc call spotlight toggle
-EOF
-
-        log_success "Hyprland shell configuration created"
-
-    elif [ "$compositor" = "niri" ]; then
-        # Create niri shell startup config
-        local niri_config_dir="$config_dir/niri"
-        mkdir -p "$niri_config_dir"
-
-        # Generate shell-switcher-startup.kdl
-        cat > "$niri_config_dir/shell-switcher-startup.kdl" << EOF
-// Shell Switcher - Startup Configuration
-// This file is managed by shell-switch - manual edits will be overwritten
-// Current shell: ${shell_name}
-
-spawn-at-startup "dms" "run"
-EOF
-
-        # Generate shell-switcher-binds.kdl
-        cat > "$niri_config_dir/shell-switcher-binds.kdl" << EOF
-// Shell Switcher - Keybindings
-// This file is managed by shell-switch - manual edits will be overwritten
-// Current shell: ${shell_name}
-
-binds {
-    // === MANAGED BY SHELL-SWITCH - DO NOT EDIT THIS SECTION ===
-
-    // App Launcher for ${shell_name}
-    Mod+Space hotkey-overlay-title="Open ${shell_name} Launcher" {
-        spawn "dms" "ipc" "call" "spotlight" "toggle";
-    }
-
-    // Shell Switcher
-    Ctrl+Shift+S hotkey-overlay-title="Switch Desktop Shell" {
-        spawn "kitty" "--class=floating-kitty" "shell-switch";
-    }
-
-    // === END MANAGED SECTION ===
-}
-EOF
-
-        log_success "Niri shell configuration created"
-    fi
 }
 
 # Main deployment function
@@ -367,7 +362,6 @@ deploy_configurations() {
     local repo_dir="$1"
     local install_hyprland="$2"
     local install_niri="$3"
-    local selected_shell="${4:-dms}"
 
     log_step "Deploying Configurations"
 
@@ -382,18 +376,12 @@ deploy_configurations() {
     # Deploy compositor-specific configs
     if [ "$install_hyprland" = "true" ]; then
         deploy_hyprland_configs "$repo_dir" || return 1
-        configure_shell_startup "$repo_dir" "hyprland" "$selected_shell"
-        merge_dms_configs "$repo_dir" "hyprland" "$selected_shell" || return 1
+        merge_dms_configs "$repo_dir" "hyprland" || return 1
     fi
 
     if [ "$install_niri" = "true" ]; then
         deploy_niri_configs "$repo_dir" || return 1
-        configure_shell_startup "$repo_dir" "niri" "$selected_shell"
-        # If both are installed and we already merged for hyprland, skip niri merge
-        # Or we could merge both - for now, prefer the first one selected
-        if [ "$install_hyprland" != "true" ]; then
-            merge_dms_configs "$repo_dir" "niri" "$selected_shell" || return 1
-        fi
+        merge_dms_configs "$repo_dir" "niri" || return 1
     fi
 
     log_success "All configurations deployed successfully"

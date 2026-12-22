@@ -81,51 +81,23 @@ EOF
     log_success "greetd/regreet configuration complete"
 }
 
-# Create Wayland session desktop files
+# Create the only supported session: Niri with DMS.
 create_session_files() {
-    local install_hyprland="$1"
-    local install_niri="$2"
-    local selected_shell="${3:-noctalia}"
-
-    log_info "Creating Wayland session files..."
+    log_info "Creating the Niri (DMS) session file..."
 
     sudo mkdir -p /usr/share/wayland-sessions || return 1
-
-    # Create Hyprland session file
-    if [ "$install_hyprland" = "true" ]; then
-        local shell_name="Noctalia"
-        [ "$selected_shell" = "dms" ] && shell_name="DMS"
-        sudo tee /usr/share/wayland-sessions/hyprland-dms.desktop > /dev/null << EOFHYPR || return 1
+    sudo tee /usr/share/wayland-sessions/niri-dms.desktop > /dev/null << 'EOFNIRI' || return 1
 [Desktop Entry]
-Name=Hyprland (${shell_name})
-Comment=Hyprland with ${shell_name} shell
-Exec=Hyprland
-Type=Application
-EOFHYPR
-        log_success "Hyprland session file created"
-    fi
-
-    # Create Niri session file
-    if [ "$install_niri" = "true" ]; then
-        local shell_name="Noctalia"
-        [ "$selected_shell" = "dms" ] && shell_name="DMS"
-        sudo tee /usr/share/wayland-sessions/niri-dms.desktop > /dev/null << EOFNIRI || return 1
-[Desktop Entry]
-Name=Niri (${shell_name})
-Comment=Niri with ${shell_name} shell
+Name=Niri (DMS)
+Comment=Niri with DankMaterialShell
 Exec=niri-session
 Type=Application
 EOFNIRI
-        log_success "Niri session file created"
-    fi
+    log_success "Niri (DMS) session file created"
 }
 
 # Main greeter setup function
 setup_greeter() {
-    local install_hyprland="$1"
-    local install_niri="$2"
-    local selected_shell="${3:-noctalia}"
-
     log_step "Setting Up Display Manager"
 
     log_info "This step requires sudo privileges to configure the display manager"
@@ -135,24 +107,20 @@ setup_greeter() {
         log_error "cage and regreet must be installed before configuring greetd"
         return 1
     fi
-    if [ "$install_niri" = "true" ] && ! command_exists niri-session; then
+    if ! command_exists niri-session; then
         log_error "niri-session is missing; the Niri login session cannot be started"
         return 1
     fi
 
     configure_greetd || return 1
-    create_session_files "$install_hyprland" "$install_niri" "$selected_shell" || return 1
+    create_session_files || return 1
     disable_other_display_managers || return 1
     enable_greetd || return 1
 
     echo ""
     log_success "Display manager setup complete!"
     echo ""
-    log_info "Session selection:"
-    local shell_name="Noctalia"
-    [ "$selected_shell" = "dms" ] && shell_name="DMS"
-    [ "$install_hyprland" = "true" ] && echo "  • Hyprland (${shell_name}) - Available at login"
-    [ "$install_niri" = "true" ] && echo "  • Niri (${shell_name}) - Available at login"
+    log_info "Configured login session: Niri (DMS)"
     echo ""
     log_warn "You will need to reboot to use the new display manager"
 }
