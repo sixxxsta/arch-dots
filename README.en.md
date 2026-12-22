@@ -6,7 +6,6 @@ Personal Arch Linux configuration built around Niri, DankMaterialShell, and the 
 
 ![Default Serial Experiments Lain wallpaper](assets/wallpapers/main-wallpaper.jpg)
 
-*Default wallpaper preview, not a desktop screenshot.*
 
 ## What's included
 
