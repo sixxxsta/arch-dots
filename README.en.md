@@ -43,6 +43,10 @@ Follow the installer prompts and reboot when finished. The installer offers desk
 
 Dry-run shows the selected packages and planned actions; it does not replace checking the changes on the target machine. When deploying over existing configuration, files are backed up with a `.backup-*` suffix before replacement.
 
+### System checks
+
+After rebooting and logging into Niri, run `bash scripts/doctor.sh` from the repository directory (`doctor` is also available as a Zsh alias). This read-only command checks GPU drivers and Vulkan, CPU microcode, the running kernel and NVIDIA headers, the network service and default route, PipeWire and the default audio output, greetd, Wayland portals, Niri configuration, the bootloader, Secure Boot, and free disk space. It checks audio-device availability but does not play a test sound or verify internet access. Some checks require the relevant session; the command does not install packages or change system settings.
+
 ### Optional login screen
 
 The default login manager is greetd + regreet. `bash scripts/enable-pretty-login.sh` is an optional styling setup that switches the system to SDDM; run it only if you intend to replace greetd.

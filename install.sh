@@ -345,6 +345,7 @@ post_install() {
     [ "$INSTALL_HYPRLAND" = true ] && echo "     • Hyprland"
     [ "$INSTALL_NIRI" = true ] && echo "     • Niri"
     echo "  3. Log in and enjoy your beautiful desktop!"
+    echo "  4. After logging in, run 'bash scripts/doctor.sh' from this repository"
     echo ""
     echo -e "${CYAN}Key Bindings:${NC}"
     if [ "$SELECTED_SHELL" = "dms" ]; then
