@@ -79,10 +79,10 @@ ensure_niri_wallpaper() {
 
         mkdir -p "${niri_wall_dir}"
 
-        if [[ -f "${REPO_DIR}/assets/main-wallpaper.jpg" ]]; then
-            source_wall="${REPO_DIR}/assets/main-wallpaper.jpg"
-        elif [[ -f "${REPO_DIR}/assets/wallpapers/main-wallpaper.png" ]]; then
-            source_wall="${REPO_DIR}/assets/wallpapers/main-wallpaper.png"
+        if [[ -f "${REPO_DIR}/assets/wallpapers/main-wallpaper.jpg" ]]; then
+            source_wall="${REPO_DIR}/assets/wallpapers/main-wallpaper.jpg"
+        elif [[ -f "${REPO_DIR}/assets/wallpapers/forest-wallpaper.png" ]]; then
+            source_wall="${REPO_DIR}/assets/wallpapers/forest-wallpaper.png"
         elif [[ -f "${REPO_DIR}/assets/wallpapers/wallpaper.png" ]]; then
             source_wall="${REPO_DIR}/assets/wallpapers/wallpaper.png"
         else
@@ -214,10 +214,10 @@ detect_current_wallpaper() {
         "${user_home}/.config/hypr/wallpapers/main-wallpaper.jpg" \
         "${user_home}/.config/hypr/wallpapers/main-wallpaper.png" \
         "${user_home}/.config/hypr/wallpapers/wallpaper.png" \
-        "${user_home}/.config/donarch/assets/main-wallpaper.jpg" \
+        "${user_home}/.config/donarch/assets/wallpapers/main-wallpaper.jpg" \
         "${user_home}/.config/donarch/assets/wallpapers/wallpaper.png" \
-        "${REPO_DIR}/assets/main-wallpaper.jpg" \
-        "${REPO_DIR}/assets/wallpapers/main-wallpaper.png" \
+        "${REPO_DIR}/assets/wallpapers/main-wallpaper.jpg" \
+        "${REPO_DIR}/assets/wallpapers/forest-wallpaper.png" \
         "${REPO_DIR}/assets/wallpapers/wallpaper.png"; do
         if [[ -f "${wp}" ]]; then
             echo "${wp}"

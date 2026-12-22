@@ -1,0 +1,3 @@
+# Intel graphics stack and firmware
+vulkan-intel
+linux-firmware-intel

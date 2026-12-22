@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+TEST_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/arch-dots-hardware.XXXXXX")"
+
+cleanup() {
+    rm -rf -- "$TEST_ROOT"
+}
+trap cleanup EXIT
+
+log_info() { :; }
+log_warn() { :; }
+log_error() { printf '%s\n' "$*" >&2; }
+log_success() { :; }
+
+mkdir -p \
+    "$TEST_ROOT/bin" \
+    "$TEST_ROOT/pci/0000:00:02.0" \
+    "$TEST_ROOT/pci/0000:01:00.0" \
+    "$TEST_ROOT/modules/6.12.1" \
+    "$TEST_ROOT/modules/6.6.1" \
+    "$TEST_ROOT/esp/loader/entries"
+
+cat > "$TEST_ROOT/bin/lspci" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$GPU_DESCRIPTION"
+EOF
+
+cat > "$TEST_ROOT/bin/sudo" <<'EOF'
+#!/usr/bin/env bash
+exec "$@"
+EOF
+
+chmod +x "$TEST_ROOT/bin/lspci" "$TEST_ROOT/bin/sudo"
+PATH="$TEST_ROOT/bin:$PATH"
+export PATH
+
+source "$REPO_ROOT/lib/hardware.sh"
+
+printf '0x030000\n' > "$TEST_ROOT/pci/0000:00:02.0/class"
+printf '0x8086\n' > "$TEST_ROOT/pci/0000:00:02.0/vendor"
+printf '0x030200\n' > "$TEST_ROOT/pci/0000:01:00.0/class"
+printf '0x10de\n' > "$TEST_ROOT/pci/0000:01:00.0/vendor"
+printf 'vendor_id : GenuineIntel\n' > "$TEST_ROOT/cpuinfo"
+printf 'linux\n' > "$TEST_ROOT/modules/6.12.1/pkgbase"
+printf 'linux-lts\n' > "$TEST_ROOT/modules/6.6.1/pkgbase"
+
+GPU_DESCRIPTION='NVIDIA Corporation AD106 [GeForce RTX 4060] [10de:2882]'
+export GPU_DESCRIPTION
+detect_hardware "$REPO_ROOT" "$TEST_ROOT/pci" "$TEST_ROOT/cpuinfo" "$TEST_ROOT/modules"
+[[ "$CPU_MICROCODE_PACKAGE" == "intel-ucode" ]]
+[[ "$NVIDIA_DRIVER_KIND" == "open" ]]
+[[ "$NVIDIA_DRIVER_PACKAGE_FILE" == "$REPO_ROOT/packages/nvidia-open.txt" ]]
+[[ ${#NVIDIA_HEADERS[@]} -eq 2 ]]
+[[ " ${HARDWARE_GPU_VENDORS[*]} " == *" Intel "* ]]
+[[ " ${HARDWARE_GPU_VENDORS[*]} " == *" NVIDIA "* ]]
+
+printf 'vendor_id : AuthenticAMD\n' > "$TEST_ROOT/cpuinfo"
+printf '0x1002\n' > "$TEST_ROOT/pci/0000:00:02.0/vendor"
+GPU_DESCRIPTION='NVIDIA Corporation GP106 [GeForce GTX 1060] [10de:1c03]'
+export GPU_DESCRIPTION
+detect_hardware "$REPO_ROOT" "$TEST_ROOT/pci" "$TEST_ROOT/cpuinfo" "$TEST_ROOT/modules"
+[[ "$CPU_MICROCODE_PACKAGE" == "amd-ucode" ]]
+[[ "$NVIDIA_DRIVER_KIND" == "proprietary" ]]
+[[ "$NVIDIA_DRIVER_PACKAGE_FILE" == "$REPO_ROOT/packages/nvidia.txt" ]]
+[[ " ${HARDWARE_GPU_VENDORS[*]} " == *" AMD "* ]]
+
+GPU_DESCRIPTION='NVIDIA Corporation GF108 [GeForce GT 430] [10de:0de1]'
+export GPU_DESCRIPTION
+if detect_hardware "$REPO_ROOT" "$TEST_ROOT/pci" "$TEST_ROOT/cpuinfo" "$TEST_ROOT/modules"; then
+    printf 'A legacy NVIDIA model should not be selected automatically.\n' >&2
+    exit 1
+fi
+
+GPU_DESCRIPTION='NVIDIA Corporation Device [10de:1234]'
+export GPU_DESCRIPTION
+if detect_hardware "$REPO_ROOT" "$TEST_ROOT/pci" "$TEST_ROOT/cpuinfo" "$TEST_ROOT/modules"; then
+    printf 'An unrecognized NVIDIA model should fail closed.\n' >&2
+    exit 1
+fi
+
+ARCH_DOTS_NVIDIA_DRIVER_OVERRIDE=proprietary
+export ARCH_DOTS_NVIDIA_DRIVER_OVERRIDE
+detect_hardware "$REPO_ROOT" "$TEST_ROOT/pci" "$TEST_ROOT/cpuinfo" "$TEST_ROOT/modules"
+[[ "$NVIDIA_DRIVER_KIND" == "proprietary" ]]
+unset ARCH_DOTS_NVIDIA_DRIVER_OVERRIDE
+
+printf 'microcode payload\n' > "$TEST_ROOT/esp/intel-ucode.img"
+cat > "$TEST_ROOT/esp/loader/entries/arch.conf" <<'EOF'
+title Arch
+linux /vmlinuz-linux
+initrd /initramfs-linux.img
+options root=PARTUUID=test rw
+EOF
+
+configure_systemd_boot_microcode "intel-ucode.img" "$TEST_ROOT/esp"
+[[ "$(awk '$1 == "initrd" { print $2; exit }' "$TEST_ROOT/esp/loader/entries/arch.conf")" == "/intel-ucode.img" ]]
+grep -Fq 'initrd /initramfs-linux.img' "$TEST_ROOT/esp/loader/entries/arch.conf"
+[[ "$(find "$TEST_ROOT/esp/loader/entries" -name 'arch.conf.backup-*' | wc -l)" -eq 1 ]]
+
+configure_systemd_boot_microcode "intel-ucode.img" "$TEST_ROOT/esp"
+[[ "$(find "$TEST_ROOT/esp/loader/entries" -name 'arch.conf.backup-*' | wc -l)" -eq 1 ]]
+
+printf 'Hardware detection and microcode boot-entry tests passed.\n'

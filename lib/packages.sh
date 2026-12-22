@@ -5,6 +5,27 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/utils.sh"
 
+# Apply a full system upgrade before installing packages on Arch Linux.
+update_system() {
+    log_step "Updating System"
+    local updater="${AUR_HELPER:-}"
+    if [ -n "$updater" ]; then
+        log_info "Applying a full system upgrade (official and AUR packages)..."
+        if ! "$updater" -Syu; then
+            log_error "System update failed"
+            return 1
+        fi
+    else
+        log_info "Applying a full system upgrade (official packages)..."
+        if ! sudo pacman -Syu; then
+            log_error "System update failed"
+            return 1
+        fi
+    fi
+
+    log_success "System is fully updated"
+}
+
 # Install packages from a list file
 install_package_list() {
     local package_file="$1"
@@ -81,13 +102,37 @@ install_package_list() {
                 echo "  ✗ $pkg"
             done
             echo ""
-            log_warn "Installation continuing, but some features may not work"
+            log_error "Required AUR packages could not be installed"
             echo ""
+            return 1
         fi
     fi
 
     log_success "$description installed successfully"
     return 0
+}
+
+# Install a dynamic package array using the same official/AUR routing as package manifests.
+install_package_array() {
+    local description="$1"
+    shift
+
+    if [ "$#" -eq 0 ]; then
+        log_warn "No packages supplied for $description"
+        return 0
+    fi
+
+    local package_file
+    local status=0
+    package_file="$(mktemp)" || return 1
+    printf '%s\n' "$@" > "$package_file" || {
+        rm -f -- "$package_file"
+        return 1
+    }
+
+    install_package_list "$package_file" "$description" || status=$?
+    rm -f -- "$package_file"
+    return "$status"
 }
 
 # Install core dependencies
@@ -126,39 +171,6 @@ install_login_packages() {
     local repo_dir="$1"
     log_step "Installing Login Manager"
     install_package_list "$repo_dir/packages/login.txt" "Login Manager"
-}
-
-# Install NVIDIA drivers if GPU is detected
-install_nvidia_drivers() {
-    local repo_dir="$1"
-    local headers_pkg="$2"
-
-    if [ -z "$headers_pkg" ]; then
-        log_warn "No NVIDIA GPU detected or kernel headers could not be determined"
-        return 0
-    fi
-
-    log_step "Installing NVIDIA Drivers"
-    log_info "Detected kernel headers: $headers_pkg"
-
-    # Install kernel headers first
-    log_info "Installing kernel headers..."
-    sudo pacman -S --needed --noconfirm "$headers_pkg"
-    if [ $? -ne 0 ]; then
-        log_warn "Failed to install kernel headers"
-        return 1
-    fi
-
-    # Install NVIDIA packages
-    log_info "Installing NVIDIA packages..."
-    install_package_list "$repo_dir/packages/nvidia.txt" "NVIDIA Drivers"
-    if [ $? -ne 0 ]; then
-        log_warn "NVIDIA driver installation had issues, but continuing"
-        return 0
-    fi
-
-    log_success "NVIDIA drivers installed successfully"
-    return 0
 }
 
 # Install DMS packages (legacy - installs both shells)
@@ -263,7 +275,7 @@ install_optional_apps() {
 
     for app in "${apps[@]}"; do
         log_info "Installing $app..."
-        $AUR_HELPER -S --needed --noconfirm "$app"
+        "$AUR_HELPER" -S --needed --noconfirm "$app"
         if [ $? -eq 0 ]; then
             log_success "$app installed"
         else

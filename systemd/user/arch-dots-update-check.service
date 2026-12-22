@@ -1,0 +1,6 @@
+[Unit]
+Description=Check for Arch package updates without installing them
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash %h/.local/bin/arch-dots-check-updates

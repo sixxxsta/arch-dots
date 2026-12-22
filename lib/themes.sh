@@ -110,8 +110,8 @@ setup_wallpapers() {
 
     log_info "Setting up wallpapers..."
 
-    local wallpaper_source="$repo_dir/assets/main-wallpaper.jpg"
-    local fallback_wallpaper_source="$repo_dir/assets/wallpapers/main-wallpaper.png"
+    local wallpaper_source="$repo_dir/assets/wallpapers/main-wallpaper.jpg"
+    local fallback_wallpaper_source="$repo_dir/assets/wallpapers/forest-wallpaper.png"
     local legacy_wallpaper_source="$repo_dir/assets/wallpapers/wallpaper.png"
 
     if [ ! -f "$wallpaper_source" ] && [ -f "$fallback_wallpaper_source" ]; then

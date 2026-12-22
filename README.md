@@ -1,357 +1,171 @@
-# donarch TheBlackDon's Dotfiles
+# Arch Dots
 
-> ⚠️ **Temporary Notice:** Hyprland configuration is currently unavailable while being updated. Only **Niri** is available for installation at this time. Hyprland support will return once the configuration update is complete.
+[Русский](README.md) | [English](README.en.md)
 
-**Don's Arch Configurations** for Niri with DankMaterialShell
+Личная конфигурация Arch Linux с Niri, DankMaterialShell и темой Catppuccin. Установщик умеет сначала показать план, а обновления системы запускаются вручную — без автоматического `pacman -Syu` в фоне.
 
-A complete, ready-to-use desktop environment configuration for Arch Linux featuring modern Wayland compositors with Catppuccin Design aesthetics.
+![Обои по умолчанию — Serial Experiments Lain](assets/wallpapers/main-wallpaper.jpg)
 
+*Обои по умолчанию; это превью изображения, не скриншот рабочего стола.*
 
-If you enjoy what I do, consider supporting me on Ko-fi! Every little bit means the world! https://ko-fi.com/theblackdon
+## Что входит
 
+| Компонент | Настройка |
+| --- | --- |
+| Композитор | Niri |
+| Панель и shell | DankMaterialShell (DMS) |
+| Тема | Catppuccin Mocha, акцент Mauve |
+| Терминал и файловый менеджер | Kitty и Nemo |
+| Оболочка командной строки | Zsh |
+| Редактор | Минимальная конфигурация Neovim, без тяжёлого набора плагинов |
+| Экран входа | greetd + regreet |
+| Обновления | Ручной полный апдейт через `update`; отдельные уведомления о доступных обновлениях |
+| Обои | Каталог изображений, выбор из меню и быстрый вызов wallpaper browser DMS |
 
-## Features
+Установщик также настраивает базовые приложения и тему для GTK/Qt. Установленные приложения и службы перечислены в [packages/](packages/), конфиги рабочего стола — в [configs/](configs/).
 
-- **Niri Compositor**: Scrollable-tiling Wayland compositor (Hyprland temporarily unavailable)
-- **DankMaterialShell (DMS)**: Beautiful Material Design shell with bar, notifications, launcher, and lock screen
-- **Catppuccin Mocha Theme**: Consistent theming across all applications (GTK, Qt, terminal, shell)
-- **DMS-Greeter**: Elegant display manager for seamless session switching
-- **Curated Applications**: kitty terminal, fish shell, nemo file manager, and optional apps
-- **Symlinked Configs**: Easy to update - edit files in the repo and changes apply immediately
-- **Optional dcli Integration**: Declarative package management for tracking your system configuration in YAML and git
+## Установка
 
-## Screenshots
-
-![DonArch Desktop](assets/screenshots/desktop-overview.png)
-*DonArch running with Niri, DankMaterialShell, and Catppuccin Mocha theme*
-
-## Requirements
-
-- **OS**: Arch Linux or Arch-based distribution (CachyOS, EndeavourOS, etc.)
-- **AUR Helper**: paru or yay
-- **Internet Connection**: Required for package installation
-
-## Installation
-
-### Quick Install
+Предназначено для Arch Linux. Перед установкой проверьте, что система обновлена и у вас есть интернет. Установщик может выполнить полное обновление системы перед установкой пакетов.
 
 ```bash
-git clone https://gitlab.com/theblackdon/donarch.git
-cd donarch
-./install.sh
-```
-
-### Full Installation Algorithm (Recommended)
-
-Use this when you want a predictable install with DMS and an automatic prettier login screen.
-
-```bash
-# 1) Fresh clone (recommended)
-cd ~
-rm -rf arch-dots
 git clone https://github.com/sixxxsta/arch-dots.git
 cd arch-dots
 
-# 2) Run installer
-./install.sh
+# Только посмотреть план — без установки пакетов и применения конфигов
+bash install.sh --dry-run
+
+# Применить настройки
+bash install.sh
 ```
 
-Installer choices:
-1. Compositor: `Niri`
-2. Shell: `DMS` (or `Noctalia` if you prefer stability first)
-3. dcli: `No`
-4. Backup: `Yes`
+После установки следуйте подсказкам установщика и перезагрузите компьютер. Он предложит выбрать оболочку рабочего стола и назначить Zsh оболочкой входа. Установленный Fish автоматически не удаляется.
 
-After installer completes:
+Dry-run показывает выбранные пакеты и действия, но не заменяет проверку на целевой машине. При повторном развёртывании существующие файлы конфигурации сохраняются в резервные копии с суффиксом `.backup-*`.
+
+### Необязательный экран входа
+
+По умолчанию используется greetd + regreet. `bash scripts/enable-pretty-login.sh` — отдельный вариант оформления, который переключает систему на SDDM; запускайте его только если хотите заменить greetd.
+
+## Драйверы и микрокод
+
+Установщик определяет графические устройства через PCI и CPU по его производителю. Для AMD и Intel устанавливает Mesa, подходящий Vulkan-драйвер и firmware; для Ryzen устанавливает `amd-ucode`, для Intel CPU — `intel-ucode`. На гибридной системе устанавливаются пакеты для каждого обнаруженного GPU.
+
+Для NVIDIA поколение определяется по модели: для распознанных Turing и новее выбирается open kernel module, для более старых карт, поддерживаемых текущей веткой драйвера, — proprietary DKMS. Устанавливаются заголовки всех найденных ядер из `/usr/lib/modules/*/pkgbase`. Если модель неизвестна или заголовки определить не удалось, установщик остановится, а не будет угадывать. Карты, которым нужна архивная ветка драйвера (например, старые Fermi/Kepler), автоматически не устанавливаются.
+
+После установки microcode установщик обновляет распознанный GRUB или стандартные записи systemd-boot, сохраняя резервные копии. Для UKI и нестандартной разметки загрузчика он не меняет загрузочные файлы автоматически и выводит ручные шаги. Поддержка Secure Boot и старых GPU, требующих архивных драйверов, требует отдельной настройки.
+
+Если установщик не распознал NVIDIA, сначала проверь модель видеокарты. Только если ты точно знаешь совместимость, можно явно выбрать драйвер:
 
 ```bash
-# 3) Enable automatic pretty login (SDDM + themed setup)
-chmod +x ./scripts/enable-pretty-login.sh
-./scripts/enable-pretty-login.sh
-
-# 3b) (Optional) Enable RU/EN locales + Alt+Shift keyboard switching
-chmod +x ./scripts/setup-ru-en.sh
-./scripts/setup-ru-en.sh
-
-# 4) Reboot
-sudo reboot
+ARCH_DOTS_NVIDIA_DRIVER_OVERRIDE=open bash install.sh
+# или
+ARCH_DOTS_NVIDIA_DRIVER_OVERRIDE=proprietary bash install.sh
 ```
 
-Notes:
-- The script automatically switches to SDDM and disables `ly`/`greetd`.
-- If Sugar Candy theme is available, it auto-applies wallpaper + cleaner form styling.
-- If only Catppuccin SDDM theme is available, it applies that automatically.
-- Language/input setup is intentionally separate from login theming for easier troubleshooting.
+Перед установкой на рабочей системе проверь список драйверов через `bash install.sh --dry-run` и перезагрузи компьютер после применения.
 
-The installer will guide you through:
-1. System compatibility checks
-2. Niri compositor installation
-3. Optional application selection
-4. dcli integration (optional)
-5. Package installation
-6. Configuration deployment
-7. Theme application
-8. Display manager setup
+## Быстрые клавиши Niri
 
-### What Gets Installed
+`Mod` в конфигурации Niri обычно соответствует клавише Super/Windows.
 
-**Core Packages:**
-- Build tools (git, cmake, meson, gcc, base-devel)
-- jq and dialog for the installer
+| Клавиши | Действие |
+| --- | --- |
+| `Super+T` или `Super+Enter` | Kitty |
+| `Super+F` | Nemo |
+| `Super+B` | Zen Browser |
+| `Super+Y` | Wallpaper browser DMS |
+| `Super+Shift+S` | Снимок экрана |
+| `Super+Alt+L` | Заблокировать экран |
 
-**Compositor Packages:**
-- Niri: niri, waybar, mako, fuzzel, swayidle, screenshot tools (Hyprland temporarily unavailable)
+Полный список доступен через `Super+Shift+/` и в [конфигурации клавиш Niri](configs/niri/niri/binds.kdl).
 
-**Theme Packages:**
-- Catppuccin GTK theme (Mocha variant)
-- Tela purple icon theme
-- Bibata Modern Ice cursor theme
-- Qt5/Qt6 Wayland support and theming
-- Kvantum theme engine
+## Обои и внешний вид
 
-**DMS & Display Manager:**
-- DankMaterialShell (dms-shell-git)
-- Quickshell (DMS dependency)
-- greetd + greetd-dms-greeter-git
-
-**Required Applications:**
-- kitty (terminal)
-- fish (shell)
-- nemo (file manager)
-- fastfetch (system info)
-
-**Optional Applications:**
-- Zen Browser (privacy-focused browser)
-- Zed (modern code editor)
-- Helix (modal text editor)
-
-## Post-Installation
-
-### First Login
-
-1. **Reboot your system**
-2. **At the DMS-greeter login screen:**
-   - Select the Niri session
-   - Log in with your credentials
-3. **Enjoy your beautiful desktop!**
-
-### Key Bindings
-
-#### Universal (Both Compositors)
-- `Super + Space` - Application launcher
-- `Super + T` or `Super + Return` - Terminal (kitty)
-- `Super + Ctrl + Return` - Floating Terminal (kitty)
-- `Super + Q` - Close window
-- `Super + F` - File manager (nemo)
-- `Super + B` - Browser (if installed)
-- `Super + Shift + R` - Reload compositor config
-- `Super + Alt + L` - Lock screen
-- `Super + Ctrl + Up or Down` - Move relative workspaces
-
-#### Media Keys
-- `XF86AudioRaiseVolume` - Volume up
-- `XF86AudioLowerVolume` - Volume down
-- `XF86AudioMute` - Toggle mute
-- `XF86MonBrightnessUp` - Brightness up
-- `XF86MonBrightnessDown` - Brightness down
-
-
-## dcli Integration (Optional)
-
-DonArch supports optional integration with **dcli** - a declarative package management tool for Arch Linux inspired by NixOS.
-
-### What is dcli?
-
-dcli allows you to:
-- Manage all your packages in YAML configuration files
-- Track your entire system configuration in git
-- Sync your setup across multiple machines
-- Organize packages into reusable modules
-- Declaratively manage systemd services
-
-### What happens when you enable dcli?
-
-If you choose to install dcli during setup, the installer will:
-1. Install `dcli-arch-git` from AUR
-2. Create a dcli configuration structure at `~/.config/arch-config`
-3. Generate modules for all DonArch packages:
-   - `base` - Core dependencies
-   - `themes` - Catppuccin Mocha theme packages
-   - `dms` - DankMaterialShell packages
-   - `apps` - Terminal, file manager, shell
-    - `niri` - Niri compositor
-4. Create a host configuration file with all installed packages declared
-
-### Using dcli after installation
+Выбор фона, который Niri будет использовать сейчас и после следующего входа:
 
 ```bash
-# View your current configuration
-dcli status
-
-# Sync packages (install missing, optionally remove extras)
-dcli sync
-
-# List all modules
-dcli module list
-
-# Enable/disable modules
-dcli module enable gaming
-dcli module disable development
-
-# Search and install packages
-dcli search
-dcli install firefox
-
-# Set up git tracking (recommended for multi-machine setups)
-dcli repo init
-
-# Edit configurations
-dcli edit
+wallpaper
 ```
 
-### Multi-machine setup with dcli
+Команда открывает меню изображений из `assets/wallpapers/`. Можно также указать свой файл:
 
 ```bash
-# On your first machine
-dcli repo init              # Initialize git repository
-dcli repo push              # Push to your git remote
-
-# On additional machines
-dcli repo clone             # Clone your configuration
-dcli sync                   # Install all packages from config
+wallpaper "$HOME/Pictures/my-wallpaper.jpg"
 ```
 
-For more information, visit the [dcli repository](https://gitlab.com/theblackdon/dcli-arch).
-
-## Customization
-
-All configuration files are symlinked from the repository, making customization easy:
+Выбор сохраняется отдельно от репозитория в `~/.local/share/donarch/current-wallpaper`; Niri подхватывает его при запуске. Если выбранного файла ещё нет, используются `assets/wallpapers/main-wallpaper.jpg` (Serial Experiments Lain). Другие фоны, включая `assets/wallpapers/forest-wallpaper.png`, можно выбрать из меню; все изображения хранятся в `assets/wallpapers/`. Если команда `wallpaper` ещё недоступна в текущей сессии Zsh, запустите её напрямую:
 
 ```bash
-cd donarch
-
-# Edit Niri config
-nano configs/niri/niri/config.kdl
-
-# Edit terminal config
-nano configs/shared/kitty/kitty.conf
-
-# Edit shell config
-nano configs/shared/fish/config.fish
-
-# Edit DMS settings
-nano configs/shared/DankMaterialShell/settings.json
+bash scripts/set-wallpaper.sh
 ```
 
-Changes take effect immediately (or after reloading the compositor with `Super+Shift+R`).
+Для выбора фона через DMS используйте `Super+Y`. В настройках DMS можно менять параметры панели и темы; основная тема находится в `configs/shared/DankMaterialShell/themes/catppuccin/`, параметры DMS — в `configs/shared/DankMaterialShell/settings.json`.
 
-### Changing Wallpapers
+Основные точки настройки:
 
-Replace the wallpaper at:
-```bash
-assets/wallpapers/main-wallpaper.png
-```
+- Niri и клавиши: `configs/niri/niri/`
+- Мониторы: `configs/niri/niri/outputs.kdl`
+- Тема DMS: `configs/shared/DankMaterialShell/themes/catppuccin/theme.json`
+- Kitty: `configs/shared/kitty/`
+- Zsh и алиасы: `configs/shared/zsh/.zshrc`
+- Neovim: `configs/shared/nvim/init.lua`
 
-`assets/wallpapers/wallpaper.png` is kept as a compatibility alias.
+В `assets/screenshots/desktop-overview.png` оставлен снимок прежней конфигурации с Hyprland и Fish; он не отражает текущий Niri-сетап.
 
-Or edit the compositor config to point to your own wallpaper.
+## Обновление системы
 
-## Troubleshooting
-
-### DMS-greeter doesn't start
-```bash
-# Check greetd status
-sudo systemctl status greetd
-
-# Check greetd config
-cat /etc/greetd/config.toml
-
-# Restart greetd
-sudo systemctl restart greetd
-```
-
-### Themes not applying
-```bash
-# Reapply themes manually
-gsettings set org.gnome.desktop.interface gtk-theme 'catppuccin-mocha-mauve-standard+default'
-gsettings set org.gnome.desktop.interface icon-theme 'Tela-purple-dark'
-gsettings set org.gnome.desktop.interface cursor-theme 'Bibata-Modern-Ice'
-```
-
-### DMS shell not starting
-```bash
-# Check if DMS is running
-pgrep -a dms
-
-# Start DMS manually
-dms run
-```
-
-### Compositor won't start
-```bash
-# For Niri
-niri-session
-
-# Check logs
-journalctl --user -xe
-```
-
-## Uninstallation
-
-To remove donarch and restore your system:
+Полное обновление выполняйте вручную:
 
 ```bash
-# Stop and disable greetd
-sudo systemctl disable --now greetd
-
-# Restore original configs (if you made a backup)
-rm -rf ~/.config
-mv ~/.config.backup-YYYYMMDD_HHMMSS ~/.config
-
-# Remove symlinks
-unlink ~/.config/niri
-unlink ~/.config/DankMaterialShell
-# ... etc
-
-# Optionally remove packages
-sudo pacman -R niri dms-shell-git greetd-dms-greeter-git
+update
+# или
+bash update.sh
 ```
 
-## Directory Structure
+Скрипт делает полное обновление Arch и безопасно очищает старый кэш пакетов. Не используйте частичное обновление отдельных пакетов.
 
-```
-donarch/
-├── install.sh              # Main installer script
-├── README.md               # This file
-├── lib/                    # Installer library functions
-│   ├── utils.sh           # Utility functions
-│   ├── checks.sh          # System checks
-│   ├── packages.sh        # Package installation
-│   ├── dotfiles.sh        # Config deployment
-│   ├── themes.sh          # Theme application
-│   └── greeter.sh         # Display manager setup
-├── configs/               # Configuration files
-│   ├── shared/            # Shared configurations
-│   └── niri/              # Niri-specific
-├── packages/              # Package lists
-└── assets/                # Wallpapers and images
+Проверить обновления вручную, не устанавливая их:
+
+```bash
+check-updates
+# или
+bash scripts/check-updates.sh
 ```
 
-## Credits
+Пользовательский systemd timer показывает уведомления о доступных обновлениях после входа и затем ежедневно. Он ничего не устанавливает. Чтобы отключить уведомления:
 
-- **[DankMaterialShell (DMS)](https://github.com/dburian/DankMaterialShell)** - Beautiful Material Design shell for Wayland
-- **[Niri](https://github.com/YaLTeR/niri)** - Scrollable-tiling Wayland compositor
-- **[Catppuccin](https://github.com/catppuccin/catppuccin)** - Soothing pastel theme
-- **[greetd](https://git.sr.ht/~kennylevinsen/greetd)** - Minimal display manager
+```bash
+systemctl --user disable --now arch-dots-update-check.timer
+```
 
-## License
+## Neovim
 
-MIT License - Feel free to use and modify as you wish!
+В конфигурации Neovim используются встроенные возможности редактора: базовые параметры редактирования, номера строк, поиск и удобные клавиши. Внешние плагины не требуются. Настройка: [configs/shared/nvim/init.lua](configs/shared/nvim/init.lua).
 
-## Contributing
+## Полезные проверки
 
-Issues and pull requests welcome! If you find bugs or have suggestions for improvements, please open an issue on GitLab.
+```bash
+niri validate
+systemctl --user status arch-dots-update-check.timer
+journalctl --user -u arch-dots-update-check.service
+```
 
----
+Если конфигурация уже существует, установщик создаёт резервные копии отдельных файлов перед заменой. Восстанавливайте нужный файл из соответствующей копии; не удаляйте целиком `~/.config`, так как там могут находиться настройки других приложений.
 
-**Made with ❤️ by TheBlackDon**
+## Структура репозитория
+
+```text
+assets/       Обои и изображения
+configs/      Конфиги Niri, DMS и приложений
+lib/          Функции установщика
+packages/     Списки пакетов
+scripts/      Проверка обновлений и вспомогательные команды
+systemd/      Пользовательский timer уведомлений
+install.sh    Установка и предварительный просмотр
+update.sh     Полное ручное обновление Arch
+```
+
+## Примечание
+
+Проект рассчитан на личное использование и конкретный набор приложений. Перед применением на рабочем компьютере сначала запустите `bash install.sh --dry-run` и проверьте предлагаемые изменения.

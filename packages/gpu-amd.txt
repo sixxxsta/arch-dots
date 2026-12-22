@@ -1,0 +1,3 @@
+# AMD graphics stack and firmware
+vulkan-radeon
+linux-firmware-amdgpu

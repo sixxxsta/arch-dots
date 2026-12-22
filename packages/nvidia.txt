@@ -2,3 +2,6 @@
 dkms
 nvidia-dkms
 nvidia-utils
+nvidia-settings
+nvidia-prime
+egl-wayland

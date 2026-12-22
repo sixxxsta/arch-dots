@@ -11,6 +11,7 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$REPO_DIR/lib/utils.sh"
 source "$REPO_DIR/lib/checks.sh"
 source "$REPO_DIR/lib/packages.sh"
+source "$REPO_DIR/lib/hardware.sh"
 source "$REPO_DIR/lib/dotfiles.sh"
 source "$REPO_DIR/lib/themes.sh"
 source "$REPO_DIR/lib/greeter.sh"
@@ -22,7 +23,32 @@ INSTALL_NIRI=false
 INSTALL_DCLI=false
 SELECTED_SHELL="dms"  # Default to DMS
 OPTIONAL_APPS=()
-NVIDIA_HEADERS=""
+DRY_RUN=false
+CREATE_CONFIG_BACKUP=false
+AUR_HELPER=""
+
+usage() {
+    echo "Usage: bash install.sh [--dry-run] [--help]"
+}
+
+parse_arguments() {
+    for arg in "$@"; do
+        case "$arg" in
+            --dry-run)
+                DRY_RUN=true
+                ;;
+            -h|--help)
+                usage
+                exit 0
+                ;;
+            *)
+                usage >&2
+                log_error "Unknown option: $arg"
+                exit 2
+                ;;
+        esac
+    done
+}
 
 # Display welcome screen
 show_welcome() {
@@ -33,21 +59,28 @@ This installer will set up Beautiful Dots configurations for:
   • Niri - Scrollable-tiling Wayland compositor
     • Desktop Shell - DMS (recommended) or Noctalia
   • Catppuccin Mocha theme across all applications
-  • NVIDIA GPU support (auto-detected and installed if available)
+  • Zsh and a minimal Neovim configuration
+  • Automatic AMD, Intel, and NVIDIA graphics support
+  • CPU microcode for Intel and AMD processors
 
 The installer will:
   1. Check your system requirements
-  2. Detect and install NVIDIA drivers if GPU is present
-  3. Install the Niri compositor and desktop shell
-    4. Let you choose your preferred desktop shell (DMS or Noctalia)
+  2. Fully update the system before installing packages
+  3. Detect hardware and select matching graphics drivers and CPU microcode
+  4. Install the Niri compositor and selected desktop shell
   5. Install required packages and optional applications
-    6. Install a nice greetd/regreet login screen
-    7. Deploy configuration files (via symlinks)
-    8. Apply themes and set up the display manager
+  6. Install the greetd/regreet login screen
+  7. Deploy configuration files (via symlinks)
+  8. Apply themes and set up the display manager
 
-Your existing .config will be backed up before any changes.
+Existing config targets are backed up before replacement; a full ~/.config backup is optional.
 
 EOF
+
+    if [ "$DRY_RUN" = true ]; then
+        log_info "Dry-run mode: no packages, files, or services will be changed"
+        return
+    fi
 
     if ! prompt_yes_no "Do you want to continue?" "y"; then
         echo ""
@@ -163,15 +196,99 @@ select_dcli() {
 confirm_backup() {
     log_step "Configuration Backup"
 
-    log_info "Your existing ~/.config directory will be backed up before installation"
+    log_info "Choose a full ~/.config backup; existing config targets are also preserved individually"
     echo ""
 
     if prompt_yes_no "Create backup of existing configurations?" "y"; then
-        backup_existing_configs
+        CREATE_CONFIG_BACKUP=true
+        if [ "$DRY_RUN" = true ]; then
+            log_info "Dry-run: would create a full ~/.config backup"
+        elif ! backup_existing_configs; then
+            log_warn "Full backup could not be created; individual config targets will still be preserved"
+        fi
     else
-        log_warn "Skipping backup (not recommended)"
+        log_info "Skipping the full backup; existing config targets will still be backed up individually"
     fi
     echo ""
+}
+
+print_package_list() {
+    local package_file="$1"
+    local description="$2"
+    local package
+
+    [ -f "$package_file" ] || return 0
+    echo ""
+    echo "  $description:"
+    while IFS= read -r package || [ -n "$package" ]; do
+        [[ -z "$package" || "$package" =~ ^# ]] && continue
+        echo "    - $package"
+    done < "$package_file"
+}
+
+show_install_plan() {
+    log_step "Installation Preview (No Changes Applied)"
+    echo "System actions:"
+    echo "  - Full system upgrade before package installation"
+    echo "  - Configure greetd/regreet and disable any active conflicting display manager"
+    if [ "$CREATE_CONFIG_BACKUP" = true ]; then
+        echo "  - Back up ~/.config"
+    fi
+    echo "  - Preserve any existing config target before replacing it with a symlink"
+    echo "  - Deploy Niri, Zsh, Neovim, Kitty, and theme configuration under ~/.config"
+    echo "  - Link the Zsh startup file to ~/.zshrc"
+    echo "  - Offer to set Zsh as the login shell (requires your confirmation)"
+    echo "  - Apply GTK theme settings and write GTK2/cursor configuration"
+    echo "  - Add the update checker to ~/.local/bin and a user systemd timer"
+    echo "  - Configure a daily update check (notifications only; no packages are installed)"
+    echo ""
+    echo "Packages to install:"
+    print_package_list "$REPO_DIR/packages/core.txt" "Core"
+    print_package_list "$REPO_DIR/packages/niri.txt" "Niri"
+    print_package_list "$REPO_DIR/packages/themes.txt" "Themes"
+    print_package_list "$REPO_DIR/packages/login.txt" "Login manager"
+    print_package_list "$REPO_DIR/packages/apps-required.txt" "Required applications"
+
+    if [ "$SELECTED_SHELL" = "dms" ]; then
+        echo ""
+        echo "  Desktop shell: quickshell, dms-shell-git (AUR)"
+        echo "  Conflicts removed if installed: noctalia-shell, noctalia-qs"
+    else
+        echo ""
+        echo "  Desktop shell: noctalia-shell (AUR)"
+        echo "  Conflicts removed if installed: dms-shell-git, quickshell"
+    fi
+
+    if [ -n "$CPU_MICROCODE_PACKAGE" ]; then
+        echo ""
+        echo "  CPU microcode: $CPU_MICROCODE_PACKAGE"
+    fi
+
+    local package_file
+    for package_file in "${HARDWARE_GPU_PACKAGE_FILES[@]}"; do
+        case "${package_file##*/}" in
+            gpu-amd.txt) print_package_list "$package_file" "AMD graphics support" ;;
+            gpu-intel.txt) print_package_list "$package_file" "Intel graphics support" ;;
+        esac
+    done
+
+    if [ -n "$NVIDIA_DRIVER_PACKAGE_FILE" ]; then
+        print_package_list "$NVIDIA_DRIVER_PACKAGE_FILE" "NVIDIA $NVIDIA_DRIVER_KIND driver"
+        echo "  Kernel headers: ${NVIDIA_HEADERS[*]}"
+    fi
+
+    if [ "${#OPTIONAL_APPS[@]}" -gt 0 ]; then
+        echo ""
+        echo "  Optional applications:"
+        printf '    - %s\n' "${OPTIONAL_APPS[@]}"
+    fi
+
+    if [ "$INSTALL_DCLI" = true ]; then
+        echo ""
+        echo "  dcli integration: enabled"
+    fi
+    echo ""
+    log_info "Run 'bash install.sh' to apply this plan"
 }
 
 # Validate Niri configuration after deployment
@@ -185,8 +302,8 @@ validate_niri_configuration() {
     fi
 
     if ! command_exists niri; then
-        log_warn "niri command not found, skipping config validation"
-        return 0
+        log_error "niri command not found; cannot validate the deployed config"
+        return 1
     fi
 
     if [ ! -f "$niri_config" ]; then
@@ -195,10 +312,9 @@ validate_niri_configuration() {
     fi
 
     log_info "Validating Niri configuration..."
-    if ! niri validate >/dev/null 2>&1; then
-        log_warn "niri validate reported a problem; continuing so the install can finish"
-        log_info "If the desktop still misbehaves, run: niri validate"
-        return 0
+    if ! niri validate; then
+        log_error "Niri configuration is invalid"
+        return 1
     fi
 
     log_success "Niri configuration is valid"
@@ -209,12 +325,12 @@ validate_niri_configuration() {
 post_install() {
     log_step "Post-Installation"
 
-    # Offer to set fish as default shell
-    if command_exists fish; then
+    # Offer to set Zsh as the default shell
+    if command_exists zsh; then
         echo ""
-        if prompt_yes_no "Set fish as your default shell?" "y"; then
-            sudo chsh -s /usr/bin/fish "$(detect_user)"
-            log_success "Default shell set to fish"
+        if prompt_yes_no "Set Zsh as your default shell?" "y"; then
+            sudo chsh -s "$(command -v zsh)" "$(detect_user)"
+            log_success "Default shell set to Zsh"
         fi
     fi
 
@@ -253,7 +369,7 @@ post_install() {
         echo ""
     fi
 
-    echo -e "${YELLOW}Tip:${NC} Keep the donarch directory to easily update configs!"
+    echo -e "${YELLOW}Tip:${NC} Keep this repository to update configs and run update!"
     echo ""
     print_separator
     echo ""
@@ -272,16 +388,22 @@ main() {
     # Welcome screen
     show_welcome
 
-    # Run system checks
-    run_all_checks || die "System checks failed"
-
-    # Detect NVIDIA GPU
-    if NVIDIA_HEADERS=$(detect_nvidia); then
-        log_info "NVIDIA GPU detected"
+    if [ "$DRY_RUN" = true ]; then
+        check_not_root || die "System checks failed"
+        check_arch_based || die "System checks failed"
+        if command_exists paru; then
+            AUR_HELPER=paru
+        elif command_exists yay; then
+            AUR_HELPER=yay
+        else
+            log_warn "No AUR helper found; package preview is still available"
+        fi
+        export AUR_HELPER
     else
-        log_info "No NVIDIA GPU detected, skipping driver installation"
-        NVIDIA_HEADERS=""
+        run_all_checks || die "System checks failed"
     fi
+
+    detect_hardware "$REPO_DIR" || die "Hardware could not be identified safely"
 
     # User selections
     select_compositors
@@ -292,16 +414,21 @@ main() {
     # Confirm backup
     confirm_backup
 
+    if [ "$DRY_RUN" = true ]; then
+        show_install_plan
+        return 0
+    fi
+
+    # Arch Linux only supports full system upgrades; avoid partial upgrades.
+    update_system || die "System update failed; packages were not installed"
+
     # Install packages
     install_core_packages "$REPO_DIR" || die "Failed to install core packages"
     install_compositor_packages "$REPO_DIR" "$INSTALL_HYPRLAND" "$INSTALL_NIRI" || die "Failed to install compositor packages"
     install_theme_packages "$REPO_DIR" || die "Failed to install theme packages"
     install_login_packages "$REPO_DIR" || die "Failed to install login manager packages"
     
-    # Install NVIDIA drivers if GPU detected
-    if [ -n "$NVIDIA_HEADERS" ]; then
-        install_nvidia_drivers "$REPO_DIR" "$NVIDIA_HEADERS" || log_warn "NVIDIA driver installation had issues"
-    fi
+    install_hardware_support || die "Failed to install detected hardware support"
     
     install_shell_packages "$REPO_DIR" "$SELECTED_SHELL" || die "Failed to install shell packages"
     install_required_apps "$REPO_DIR" || die "Failed to install required applications"
@@ -332,4 +459,5 @@ main() {
 }
 
 # Run main installation
+parse_arguments "$@"
 main

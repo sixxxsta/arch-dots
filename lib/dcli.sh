@@ -170,6 +170,8 @@ packages:
   # Utilities
   - jq
   - dialog
+  - pacman-contrib
+  - libnotify
 EOF
 
     log_success "Base module created"
@@ -261,7 +263,8 @@ description: Essential applications (terminal, file manager, shell)
 packages:
   - kitty
   - nemo
-  - fish
+  - zsh
+  - neovim
   - fastfetch
 EOF
 

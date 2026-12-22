@@ -1,0 +1,7 @@
+# Turing and newer NVIDIA GPUs: open kernel module with proprietary userspace
+dkms
+nvidia-open-dkms
+nvidia-utils
+nvidia-settings
+nvidia-prime
+egl-wayland

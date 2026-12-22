@@ -6,3 +6,8 @@ gcc
 base-devel
 jq
 dialog
+pacman-contrib
+libnotify
+pciutils
+mesa
+vulkan-icd-loader

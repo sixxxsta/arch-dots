@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily check for Arch package updates
+
+[Timer]
+OnStartupSec=10m
+OnUnitActiveSec=1d
+AccuracySec=30m
+
+[Install]
+WantedBy=timers.target

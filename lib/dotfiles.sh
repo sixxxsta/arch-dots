@@ -5,22 +5,42 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/utils.sh"
 
-# Create symlink (removing existing files/symlinks first)
+# Create a symlink, preserving any existing target as a backup.
 create_symlink() {
     local source="$1"
     local target="$2"
+    local backup
 
     # Create parent directory if it doesn't exist
     local target_dir=$(dirname "$target")
-    mkdir -p "$target_dir"
-
-    # Remove existing file/symlink if present
-    if [ -e "$target" ] || [ -L "$target" ]; then
-        rm -rf "$target"
+    if ! mkdir -p "$target_dir"; then
+        log_error "Could not create target directory: $target_dir"
+        return 1
     fi
 
-    # Create symlink
-    ln -sf "$source" "$target"
+    if [ -L "$target" ] && [ "$(readlink "$target")" = "$source" ]; then
+        return 0
+    fi
+
+    if [ -e "$target" ] || [ -L "$target" ]; then
+        backup="$target.backup-$(date +%Y%m%d_%H%M%S)"
+        if [ -e "$backup" ] || [ -L "$backup" ]; then
+            log_error "Backup path already exists: $backup"
+            return 1
+        fi
+        if ! mv -- "$target" "$backup"; then
+            log_error "Could not back up existing target: $target"
+            return 1
+        fi
+        log_warn "Existing target backed up to: $backup"
+    fi
+
+    if ! ln -s "$source" "$target"; then
+        log_error "Could not create symlink: $target"
+        return 1
+    fi
+
+    return 0
 }
 
 # Deploy assets directory
@@ -32,7 +52,7 @@ deploy_assets() {
     log_info "Deploying assets..."
 
     if [ -d "$repo_dir/assets" ]; then
-        create_symlink "$repo_dir/assets" "$config_dir/donarch/assets"
+        create_symlink "$repo_dir/assets" "$config_dir/donarch/assets" || return 1
         log_success "Assets linked to $config_dir/donarch/assets"
     fi
 }
@@ -47,7 +67,8 @@ deploy_shared_configs() {
 
     local shared_configs=(
         "kitty"
-        "fish"
+        "zsh"
+        "nvim"
         "gtk-3.0"
         "gtk-4.0"
         "noctalia"
@@ -58,20 +79,24 @@ deploy_shared_configs() {
         if [ -d "$repo_dir/configs/shared/$config" ]; then
             if [ "$config" = "shell-switch" ]; then
                 log_info "Linking $config..."
-                create_symlink "$repo_dir/configs/shared/$config" "$config_dir/$config"
+                create_symlink "$repo_dir/configs/shared/$config" "$config_dir/$config" || return 1
 
                 # Ensure shell-switch binary is available in PATH
                 if [ -f "$repo_dir/configs/shared/$config/shell-switch" ]; then
                     chmod +x "$repo_dir/configs/shared/$config/shell-switch" 2>/dev/null || true
                     mkdir -p "$user_home/.local/bin"
-                    ln -sf "$repo_dir/configs/shared/$config/shell-switch" "$user_home/.local/bin/shell-switch"
+                    create_symlink "$repo_dir/configs/shared/$config/shell-switch" "$user_home/.local/bin/shell-switch" || return 1
                     log_success "shell-switch linked to $user_home/.local/bin/shell-switch"
                 else
                     log_warn "shell-switch executable not found in shared config; skipping ~/.local/bin link"
                 fi
+            elif [ "$config" = "zsh" ]; then
+                log_info "Linking Zsh config..."
+                create_symlink "$repo_dir/configs/shared/zsh" "$config_dir/zsh" || return 1
+                create_symlink "$repo_dir/configs/shared/zsh/.zshrc" "$user_home/.zshrc" || return 1
             else
                 log_info "Linking $config..."
-                create_symlink "$repo_dir/configs/shared/$config" "$config_dir/$config"
+                create_symlink "$repo_dir/configs/shared/$config" "$config_dir/$config" || return 1
             fi
         fi
     done
@@ -112,6 +137,34 @@ deploy_shared_configs() {
     log_success "Shared configurations deployed"
 }
 
+# Install and enable a user timer that only checks for available updates.
+deploy_update_notifier() {
+    local repo_dir="$1"
+    local user_home
+    local unit_dir
+    local bin_dir
+
+    user_home="$(get_user_home)"
+    unit_dir="$user_home/.config/systemd/user"
+    bin_dir="$user_home/.local/bin"
+
+    create_symlink "$repo_dir/scripts/check-updates.sh" "$bin_dir/arch-dots-check-updates" || return 1
+    create_symlink "$repo_dir/systemd/user/arch-dots-update-check.service" "$unit_dir/arch-dots-update-check.service" || return 1
+    create_symlink "$repo_dir/systemd/user/arch-dots-update-check.timer" "$unit_dir/arch-dots-update-check.timer" || return 1
+
+    if ! systemctl --user daemon-reload; then
+        log_warn "Could not reload user systemd; enable the update timer after logging in"
+        return 0
+    fi
+
+    if ! systemctl --user enable --now arch-dots-update-check.timer; then
+        log_warn "Could not enable the update timer; run systemctl --user enable --now arch-dots-update-check.timer"
+        return 0
+    fi
+
+    log_success "Daily update notifications enabled (updates are never installed automatically)"
+}
+
 # Deploy Hyprland configurations
 deploy_hyprland_configs() {
     local repo_dir="$1"
@@ -123,13 +176,13 @@ deploy_hyprland_configs() {
     # Link hypr directory
     if [ -d "$repo_dir/configs/hyprland/hypr" ]; then
         log_info "Linking Hyprland configs..."
-        create_symlink "$repo_dir/configs/hyprland/hypr" "$config_dir/hypr"
+        create_symlink "$repo_dir/configs/hyprland/hypr" "$config_dir/hypr" || return 1
     fi
 
     # Link zed directory
     if [ -d "$repo_dir/configs/hyprland/zed" ]; then
         log_info "Linking Zed editor configs..."
-        create_symlink "$repo_dir/configs/hyprland/zed" "$config_dir/zed"
+        create_symlink "$repo_dir/configs/hyprland/zed" "$config_dir/zed" || return 1
     fi
 
     log_success "Hyprland configurations deployed"
@@ -146,7 +199,7 @@ deploy_niri_configs() {
     # Link niri directory
     if [ -d "$repo_dir/configs/niri/niri" ]; then
         log_info "Linking Niri configs..."
-        create_symlink "$repo_dir/configs/niri/niri" "$config_dir/niri"
+        create_symlink "$repo_dir/configs/niri/niri" "$config_dir/niri" || return 1
     fi
 
     log_success "Niri configurations deployed"
@@ -166,7 +219,7 @@ merge_dms_configs() {
     # Check if jq is installed
     if ! command_exists jq; then
         log_warn "jq not installed, falling back to direct copy"
-        create_symlink "$repo_dir/configs/$compositor/DankMaterialShell" "$dms_dir"
+        create_symlink "$repo_dir/configs/$compositor/DankMaterialShell" "$dms_dir" || return 1
         return 0
     fi
 
@@ -175,13 +228,13 @@ merge_dms_configs() {
 
     if [ ! -f "$base_settings" ]; then
         log_warn "Base DMS settings not found, using compositor settings only"
-        create_symlink "$repo_dir/configs/$compositor/DankMaterialShell" "$dms_dir"
+        create_symlink "$repo_dir/configs/$compositor/DankMaterialShell" "$dms_dir" || return 1
         return 0
     fi
 
     if [ ! -f "$compositor_settings" ]; then
         log_warn "Compositor-specific DMS settings not found, using base settings only"
-        create_symlink "$repo_dir/configs/shared/DankMaterialShell" "$dms_dir"
+        create_symlink "$repo_dir/configs/shared/DankMaterialShell" "$dms_dir" || return 1
         return 0
     fi
 
@@ -308,25 +361,26 @@ deploy_configurations() {
     log_step "Deploying Configurations"
 
     # Deploy assets first
-    deploy_assets "$repo_dir"
+    deploy_assets "$repo_dir" || return 1
 
     # Always deploy shared configs
-    deploy_shared_configs "$repo_dir"
+    deploy_shared_configs "$repo_dir" || return 1
+    deploy_update_notifier "$repo_dir" || return 1
 
     # Deploy compositor-specific configs
     if [ "$install_hyprland" = "true" ]; then
-        deploy_hyprland_configs "$repo_dir"
+        deploy_hyprland_configs "$repo_dir" || return 1
         configure_shell_startup "$repo_dir" "hyprland" "$selected_shell"
-        merge_dms_configs "$repo_dir" "hyprland" "$selected_shell"
+        merge_dms_configs "$repo_dir" "hyprland" "$selected_shell" || return 1
     fi
 
     if [ "$install_niri" = "true" ]; then
-        deploy_niri_configs "$repo_dir"
+        deploy_niri_configs "$repo_dir" || return 1
         configure_shell_startup "$repo_dir" "niri" "$selected_shell"
         # If both are installed and we already merged for hyprland, skip niri merge
         # Or we could merge both - for now, prefer the first one selected
         if [ "$install_hyprland" != "true" ]; then
-            merge_dms_configs "$repo_dir" "niri" "$selected_shell"
+            merge_dms_configs "$repo_dir" "niri" "$selected_shell" || return 1
         fi
     fi
 
