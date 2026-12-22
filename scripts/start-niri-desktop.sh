@@ -11,8 +11,8 @@ if [[ ! -r "$wallpaper" ]]; then
     wallpaper="${HOME}/.config/donarch/assets/wallpapers/main-wallpaper.jpg"
 fi
 if [[ ! -r "$wallpaper" ]]; then
-    printf 'Arch Dots wallpaper is missing: %s\n' "$wallpaper" >&2
-    exit 1
+    printf 'Arch Dots wallpaper is missing: %s; starting DMS without changing the wallpaper.\n' "$wallpaper" >&2
+    wallpaper=""
 fi
 
 # DMS provides the bar and notifications; stop leftovers from older sessions.
@@ -29,8 +29,14 @@ pkill -x mako >/dev/null 2>&1 || true
 pkill -x noctalia-shell >/dev/null 2>&1 || true
 pkill -x swaybg >/dev/null 2>&1 || true
 
-if ! pgrep -x dms >/dev/null 2>&1; then
-    dms run &
+if [[ -z "$wallpaper" ]]; then
+    printf 'No wallpaper is available; DMS was started independently and will keep the desktop shell active.\n' >&2
+    exit 0
+fi
+
+if ! command -v dms >/dev/null 2>&1; then
+    printf 'DMS is not installed or is not available in PATH; cannot set the wallpaper.\n' >&2
+    exit 1
 fi
 
 sync_greeter_profile() {
@@ -57,6 +63,8 @@ for attempt in {1..30}; do
 done
 
 printf 'DMS did not accept the wallpaper command; using swaybg as a fallback.\n' >&2
+printf 'Check DMS startup output in %s/dms-startup.log\n' \
+    "${XDG_STATE_HOME:-$HOME/.local/state}/donarch" >&2
 if ! command -v swaybg >/dev/null 2>&1; then
     printf 'swaybg is not installed; wallpaper could not be applied.\n' >&2
     exit 1

@@ -82,6 +82,9 @@ fi
 grep -Fq 'include "dms/binds.kdl"' "$REPO_ROOT/configs/niri/niri/config.kdl"
 grep -Fq 'include "dms/startup.kdl"' "$REPO_ROOT/configs/niri/niri/config.kdl"
 grep -Fq 'arch-dots-start-niri-desktop' "$REPO_ROOT/configs/niri/niri/dms/startup.kdl"
+grep -Fq 'spawn-at-startup "bash" "$HOME/.local/bin/arch-dots-run-dms"' \
+    "$REPO_ROOT/configs/niri/niri/dms/startup.kdl"
+grep -Fq 'arch-dots-run-dms' "$REPO_ROOT/lib/dotfiles.sh"
 grep -Fq 'Mod+L hotkey-overlay-title="Application Launcher"' "$REPO_ROOT/configs/niri/niri/dms/binds.kdl"
 if grep -Fq 'Mod+L     { focus-column-right;' "$REPO_ROOT/configs/niri/niri/binds.kdl"; then
     printf 'Super+L must launch the app search rather than move focus right.\n' >&2
@@ -92,8 +95,7 @@ grep -A4 -F '"id": "lock_power"' "$REPO_ROOT/configs/shared/DankMaterialShell/se
     grep -Fq '"enabled": true'
 if ! grep -Fq 'pkill -x waybar' "$REPO_ROOT/scripts/start-niri-desktop.sh" ||
     ! grep -Fq 'pkill -x noctalia-shell' "$REPO_ROOT/scripts/start-niri-desktop.sh" ||
-    ! grep -Fq 'dms ipc call wallpaper set' "$REPO_ROOT/scripts/start-niri-desktop.sh" ||
-    ! grep -Fq 'dms run &' "$REPO_ROOT/scripts/start-niri-desktop.sh"; then
+    ! grep -Fq 'dms ipc call wallpaper set' "$REPO_ROOT/scripts/start-niri-desktop.sh"; then
     printf 'The DMS startup script does not clean up legacy bars or apply the wallpaper.\n' >&2
     exit 1
 fi
@@ -126,6 +128,10 @@ ln -s "$REPO_ROOT/assets/wallpapers/main-wallpaper.jpg" \
 cat > "$TEST_ROOT/bin/dms" <<'EOF'
 #!/usr/bin/env bash
 printf 'dms %s\n' "$*" >> "$TEST_LOG"
+if [[ "$1" == "run" ]]; then
+    printf 'mock DMS startup diagnostic\n' >&2
+    exit 0
+fi
 [[ "$*" == "ipc call wallpaper set "* ]]
 EOF
 cat > "$TEST_ROOT/bin/dms-greeter" <<'EOF'
@@ -151,10 +157,24 @@ exit 0
 EOF
 chmod +x "$TEST_ROOT/bin/"*
 PATH="$TEST_ROOT/bin:$PATH" HOME="$TEST_ROOT/home" \
-    bash "$REPO_ROOT/scripts/start-niri-desktop.sh"
+    bash "$REPO_ROOT/scripts/run-dms.sh"
 grep -Fq 'dms run' "$TEST_LOG"
+grep -Fq 'mock DMS startup diagnostic' "$TEST_ROOT/home/.local/state/donarch/dms-startup.log"
+
+PATH="$TEST_ROOT/bin:$PATH" HOME="$TEST_ROOT/home" \
+    bash "$REPO_ROOT/scripts/start-niri-desktop.sh"
 grep -Fq 'dms ipc call wallpaper set' "$TEST_LOG"
 grep -Fq 'dms-greeter sync --profile --yes' "$TEST_LOG"
 grep -Fq 'pkill -x waybar' "$TEST_LOG"
+
+mkdir -p "$TEST_ROOT/home-without-wallpaper"
+: > "$TEST_LOG"
+PATH="$TEST_ROOT/bin:$PATH" HOME="$TEST_ROOT/home-without-wallpaper" \
+    bash "$REPO_ROOT/scripts/start-niri-desktop.sh" 2> "$TEST_ROOT/no-wallpaper.log"
+if grep -Fq 'dms ipc call wallpaper set' "$TEST_LOG"; then
+    printf 'DMS wallpaper IPC must not be called with a missing wallpaper.\n' >&2
+    exit 1
+fi
+grep -Fq 'DMS was started independently' "$TEST_ROOT/no-wallpaper.log"
 
 printf 'Fixed Niri/DMS profile and wallpaper tests passed.\n'
