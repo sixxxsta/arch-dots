@@ -33,7 +33,7 @@ systemctl() {
     return 1
 }
 
-setup_greeter
+setup_greeter "$REPO_ROOT"
 
 config_line="$(grep -nF 'sudo tee /etc/greetd/config.toml' "$GREETER_TEST_LOG" | cut -d: -f1)"
 session_line="$(grep -nF 'sudo tee /usr/share/wayland-sessions/niri-dms.desktop' "$GREETER_TEST_LOG" | cut -d: -f1)"
@@ -42,11 +42,15 @@ enable_line="$(grep -nF 'sudo systemctl enable greetd.service' "$GREETER_TEST_LO
 [[ "$session_line" -lt "$enable_line" ]]
 
 grep -Fq 'sudo tee /usr/local/bin/start-regreet' "$GREETER_TEST_LOG"
+grep -Fq 'sudo install -D -m 0644' "$GREETER_TEST_LOG"
+grep -Fq 'path = "/usr/share/backgrounds/arch-dots-login.jpg"' "$GREETER_TEST_LOG"
+grep -Fq 'theme_name = "catppuccin-mocha-mauve-standard+default"' "$GREETER_TEST_LOG"
+grep -Fq 'regreet --style /etc/greetd/regreet.css' "$GREETER_TEST_LOG"
 grep -Fq 'Name=Niri (DMS)' "$GREETER_TEST_LOG"
 
 rm -f "$TEST_ROOT/bin/niri-session"
 : > "$GREETER_TEST_LOG"
-if setup_greeter; then
+if setup_greeter "$REPO_ROOT"; then
     printf 'Greeter setup should reject a missing Niri session command.\n' >&2
     exit 1
 fi

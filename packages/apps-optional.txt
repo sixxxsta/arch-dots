@@ -1,3 +1,2 @@
-zen-browser-bin
 zed
 helix

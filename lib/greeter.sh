@@ -55,12 +55,21 @@ enable_greetd() {
 
 # Configure greetd/regreet
 configure_greetd() {
+    local wallpaper_source="${1:-$SCRIPT_DIR/../assets/wallpapers/main-wallpaper.jpg}"
+    local greeter_wallpaper="/usr/share/backgrounds/arch-dots-login.jpg"
+
     log_info "Configuring greetd with regreet..."
 
+    if [ ! -f "$wallpaper_source" ]; then
+        log_error "Login wallpaper is missing: $wallpaper_source"
+        return 1
+    fi
+
     sudo mkdir -p /etc/greetd || return 1
+    sudo install -D -m 0644 "$wallpaper_source" "$greeter_wallpaper" || return 1
     sudo tee /usr/local/bin/start-regreet > /dev/null << 'EOF' || return 1
 #!/bin/sh
-exec /usr/bin/cage -s -- /usr/bin/regreet
+exec /usr/bin/cage -s -- /usr/bin/regreet --style /etc/greetd/regreet.css
 EOF
     sudo chmod +x /usr/local/bin/start-regreet || return 1
 
@@ -73,10 +82,47 @@ command = "/usr/local/bin/start-regreet"
 user = "greeter"
 EOF
 
-    # Copy regreet sample config if available for a nicer default theme
-    if [ -f /usr/share/doc/greetd-regreet/regreet.sample.toml ]; then
-        sudo cp /usr/share/doc/greetd-regreet/regreet.sample.toml /etc/greetd/regreet.toml || return 1
-    fi
+    sudo tee /etc/greetd/regreet.toml > /dev/null << 'EOF' || return 1
+skip_selection = false
+
+[background]
+path = "/usr/share/backgrounds/arch-dots-login.jpg"
+fit = "Cover"
+
+[GTK]
+application_prefer_dark_theme = true
+cursor_theme_name = "Bibata-Modern-Ice"
+cursor_blink = true
+font_name = "Sans 11"
+icon_theme_name = "Tela-purple-dark"
+theme_name = "catppuccin-mocha-mauve-standard+default"
+
+[appearance]
+greeting_msg = "Welcome to Arch Dots"
+
+[widget.clock]
+format = "%A, %d %B  %H:%M"
+EOF
+
+    sudo tee /etc/greetd/regreet.css > /dev/null << 'EOF' || return 1
+window {
+    color: #cdd6f4;
+}
+
+button {
+    color: #cdd6f4;
+    background-color: rgba(30, 30, 46, 0.88);
+    border: 1px solid #45475a;
+    border-radius: 12px;
+}
+
+entry {
+    color: #cdd6f4;
+    background-color: rgba(24, 24, 37, 0.94);
+    border: 1px solid #cba6f7;
+    border-radius: 10px;
+}
+EOF
 
     log_success "greetd/regreet configuration complete"
 }
@@ -98,6 +144,9 @@ EOFNIRI
 
 # Main greeter setup function
 setup_greeter() {
+    local repo_dir="${1:-$SCRIPT_DIR/..}"
+    local login_wallpaper="$repo_dir/assets/wallpapers/main-wallpaper.jpg"
+
     log_step "Setting Up Display Manager"
 
     log_info "This step requires sudo privileges to configure the display manager"
@@ -112,7 +161,7 @@ setup_greeter() {
         return 1
     fi
 
-    configure_greetd || return 1
+    configure_greetd "$login_wallpaper" || return 1
     create_session_files || return 1
     disable_other_display_managers || return 1
     enable_greetd || return 1

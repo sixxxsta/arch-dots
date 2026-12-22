@@ -312,8 +312,9 @@ merge_dms_configs() {
     fi
 
     if ! jq -e --arg theme "$dms_dir/themes/catppuccin/theme.json" \
-        '.customThemeFile == $theme' "$processed_settings" >/dev/null; then
-        log_error "Merged DMS settings do not point to the deployed Catppuccin theme"
+        '.customThemeFile == $theme and .showDock == false and (.barConfigs | length == 1)' \
+        "$processed_settings" >/dev/null; then
+        log_error "Merged DMS settings do not have the expected theme, single bar, and hidden dock"
         rm -f -- "$temp_settings" "$processed_settings"
         return 1
     fi
@@ -370,6 +371,8 @@ deploy_configurations() {
 
     # Always deploy shared configs
     deploy_shared_configs "$repo_dir" || return 1
+    create_symlink "$repo_dir/scripts/start-niri-desktop.sh" \
+        "$(get_user_home)/.local/bin/arch-dots-start-niri-desktop" || return 1
     enable_user_audio || return 1
     deploy_update_notifier "$repo_dir" || return 1
 

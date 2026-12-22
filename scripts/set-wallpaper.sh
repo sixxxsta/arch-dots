@@ -67,7 +67,10 @@ fi
 ln -sfn -- "$selected_wallpaper" "$current_wallpaper"
 printf 'Saved wallpaper: %s\n' "$selected_wallpaper"
 
-if command -v swaybg >/dev/null 2>&1; then
+if command -v dms >/dev/null 2>&1 && dms ipc call wallpaper set "$current_wallpaper" >/dev/null 2>&1; then
+    printf 'Applied wallpaper through DMS.\n'
+elif command -v swaybg >/dev/null 2>&1; then
+    printf 'DMS is not available in this session; applying wallpaper through swaybg.\n' >&2
     if pgrep -x swaybg >/dev/null 2>&1; then
         pkill -x swaybg
     fi

@@ -17,10 +17,13 @@ source "$TEST_ROOT/lib/themes.sh"
 
 pacman() {
     printf 'pacman %s\n' "$*" >> "$TEST_LOG"
-    if [[ "$1" == "-Q" && ( "$2" == "noctalia-shell" || "$2" == "noctalia-qs" ) ]]; then
+    if [[ "$1" == "-Si" && "$2" == "dux-shell" ]]; then
         return 0
     fi
-    return 0
+    if [[ "$1" == "-S" && "$*" == *"dux-shell"* ]]; then
+        return 0
+    fi
+    return 1
 }
 
 sudo() {
@@ -34,14 +37,12 @@ test_aur_helper() {
 }
 
 AUR_HELPER=test_aur_helper
-install_dms_packages
+install_dms_packages "$REPO_ROOT"
 
-grep -Fq 'pacman -R --noconfirm noctalia-shell' "$TEST_LOG"
-grep -Fq 'pacman -R --noconfirm noctalia-qs' "$TEST_LOG"
-grep -Fq 'pacman -S --needed --noconfirm quickshell' "$TEST_LOG"
-grep -Fq 'aur -S --needed --noconfirm dms-shell-git' "$TEST_LOG"
-if grep -Fq ' -Rns ' "$TEST_LOG"; then
-    printf 'DMS setup must not remove shared dependencies.\n' >&2
+grep -Fq 'pacman -Si dux-shell' "$TEST_LOG"
+grep -Fq 'pacman -S --needed --noconfirm dux-shell' "$TEST_LOG"
+if grep -Fq 'aur ' "$TEST_LOG"; then
+    printf 'DMS should install from the official repositories, not AUR.\n' >&2
     exit 1
 fi
 
@@ -50,6 +51,8 @@ if tr -d '\r' < "$REPO_ROOT/packages/niri.txt" | grep -Eq '^(mako|waybar|swayidl
     printf 'The fixed DMS profile contains a conflicting or unused Niri service.\n' >&2
     exit 1
 fi
+install_required_apps "$REPO_ROOT"
+grep -Fq 'aur -S --needed --noconfirm zen-browser-bin' "$TEST_LOG"
 
 if grep -Eq 'select_(compositors|shell|optional_apps|dcli)|prompt_dcli_installation|install_optional_apps' "$REPO_ROOT/install.sh"; then
     printf 'The installer still contains interactive profile selection.\n' >&2
@@ -71,9 +74,11 @@ fi
 
 grep -Fq 'include "dms/binds.kdl"' "$REPO_ROOT/configs/niri/niri/config.kdl"
 grep -Fq 'include "dms/startup.kdl"' "$REPO_ROOT/configs/niri/niri/config.kdl"
-grep -Fq 'spawn-at-startup "dms" "run"' "$REPO_ROOT/configs/niri/niri/dms/startup.kdl"
-if grep -Eq 'spawn-at-startup "(sunshine|swayidle|mako|waybar)"' "$REPO_ROOT/configs/niri/niri/startup.kdl"; then
-    printf 'Niri starts a service outside the fixed DMS profile.\n' >&2
+grep -Fq 'arch-dots-start-niri-desktop' "$REPO_ROOT/configs/niri/niri/dms/startup.kdl"
+if ! grep -Fq 'pkill -x waybar' "$REPO_ROOT/scripts/start-niri-desktop.sh" ||
+    ! grep -Fq 'pkill -x noctalia-shell' "$REPO_ROOT/scripts/start-niri-desktop.sh" ||
+    ! grep -Fq 'dms ipc call wallpaper set' "$REPO_ROOT/scripts/start-niri-desktop.sh"; then
+    printf 'The DMS startup script does not clean up legacy bars or apply the wallpaper.\n' >&2
     exit 1
 fi
 
@@ -86,5 +91,41 @@ ln -s "$REPO_ROOT/assets" "$TEST_ROOT/home/.config/donarch/assets"
 setup_wallpapers "$REPO_ROOT" false true
 [[ -f "$TEST_ROOT/home/.config/donarch/assets/wallpapers/main-wallpaper.jpg" ]]
 [[ ! -e "$REPO_ROOT/configs/niri/niri/wallpapers" ]]
+if ! tr -d '\r' < "$REPO_ROOT/configs/niri/DankMaterialShell/settings.json" |
+    grep -Eq '"showDock"[[:space:]]*:[[:space:]]*false'; then
+    printf 'The DMS dock should be hidden in the default profile.\n' >&2
+    exit 1
+fi
+
+mkdir -p "$TEST_ROOT/bin" "$TEST_ROOT/home/.local/share/donarch"
+ln -s "$REPO_ROOT/assets/wallpapers/main-wallpaper.jpg" \
+    "$TEST_ROOT/home/.local/share/donarch/current-wallpaper"
+cat > "$TEST_ROOT/bin/dms" <<'EOF'
+#!/usr/bin/env bash
+printf 'dms %s\n' "$*" >> "$TEST_LOG"
+[[ "$*" == "ipc call wallpaper set "* ]]
+EOF
+cat > "$TEST_ROOT/bin/pgrep" <<'EOF'
+#!/usr/bin/env bash
+exit 1
+EOF
+cat > "$TEST_ROOT/bin/pkill" <<'EOF'
+#!/usr/bin/env bash
+printf 'pkill %s\n' "$*" >> "$TEST_LOG"
+EOF
+cat > "$TEST_ROOT/bin/systemctl" <<'EOF'
+#!/usr/bin/env bash
+exit 1
+EOF
+cat > "$TEST_ROOT/bin/sleep" <<'EOF'
+#!/usr/bin/env bash
+exit 0
+EOF
+chmod +x "$TEST_ROOT/bin/"*
+PATH="$TEST_ROOT/bin:$PATH" HOME="$TEST_ROOT/home" \
+    bash "$REPO_ROOT/scripts/start-niri-desktop.sh"
+grep -Fq 'dms run' "$TEST_LOG"
+grep -Fq 'dms ipc call wallpaper set' "$TEST_LOG"
+grep -Fq 'pkill -x waybar' "$TEST_LOG"
 
 printf 'Fixed Niri/DMS profile and wallpaper tests passed.\n'

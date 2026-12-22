@@ -46,7 +46,8 @@ install_package_list() {
 
     # Read packages from file, skip empty lines and comments
     local packages=()
-    while IFS= read -r line; do
+    while IFS= read -r line || [ -n "$line" ]; do
+        line="${line%$'\r'}"
         # Skip empty lines and comments
         [[ -z "$line" || "$line" =~ ^# ]] && continue
         packages+=("$line")
@@ -173,40 +174,11 @@ install_login_packages() {
     install_package_list "$repo_dir/packages/login.txt" "Login Manager"
 }
 
-# Install the fixed DMS shell profile.
+# Install the fixed DMS shell profile from the official repositories.
 install_dms_packages() {
+    local repo_dir="$1"
     log_step "Installing DankMaterialShell"
-
-    local conflicting_package
-    for conflicting_package in noctalia-shell noctalia-qs; do
-        if pacman -Q "$conflicting_package" >/dev/null 2>&1; then
-            log_info "Removing conflicting desktop shell package: $conflicting_package"
-            if ! sudo pacman -R --noconfirm "$conflicting_package"; then
-                log_error "Failed to remove conflicting package: $conflicting_package"
-                return 1
-            fi
-        fi
-    done
-
-    log_info "Installing DMS runtime dependency (quickshell)..."
-    if ! sudo pacman -S --needed --noconfirm quickshell; then
-        log_error "Failed to install quickshell for DMS"
-        return 1
-    fi
-
-    if [ -z "${AUR_HELPER:-}" ]; then
-        log_error "AUR helper is not configured; cannot install DMS"
-        return 1
-    fi
-
-    log_info "Installing Dank Material Shell (DMS)..."
-    if ! "$AUR_HELPER" -S --needed --noconfirm dms-shell-git; then
-        log_error "Failed to install DMS from AUR"
-        return 1
-    fi
-
-    log_success "Desktop shell installed successfully"
-    return 0
+    install_package_list "$repo_dir/packages/dms.txt" "DankMaterialShell"
 }
 
 # Install required apps

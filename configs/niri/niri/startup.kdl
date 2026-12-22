@@ -1,5 +1,4 @@
-// Niri starts DMS from dms/startup.kdl; this file owns the single wallpaper process.
-spawn-sh-at-startup "wallpaper=\"$HOME/.local/share/donarch/current-wallpaper\"; if [ ! -f \"$wallpaper\" ]; then wallpaper=\"$HOME/.config/donarch/assets/wallpapers/main-wallpaper.jpg\"; fi; if [ -f \"$wallpaper\" ]; then pkill -x swaybg >/dev/null 2>&1 || true; swaybg -i \"$wallpaper\" -m fill; else echo \"Arch Dots wallpaper is missing: $wallpaper\" >&2; fi"
+// DMS owns the panel, notifications, and wallpaper in this session.
 
 hotkey-overlay {
     // Uncomment this line to disable the "Important Hotkeys" pop-up at startup.

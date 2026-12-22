@@ -38,7 +38,7 @@ bash install.sh --dry-run
 bash install.sh --defaults
 ```
 
-The installer always installs one fixed profile: Niri, DMS, Zen Browser, Zsh, Neovim, detected drivers, and the Catppuccin theme. There are no compositor, shell, or app selection menus. `bash install.sh` asks for initial confirmation; `--defaults` skips only that prompt. The package manager may still ask you to confirm the full system upgrade; that confirmation is intentionally not automated. The installer does not reboot automatically. DMS and Zen Browser require an AUR helper (`paru`, `yay`, `pikaur`, or `pakku`). Run it as a regular user on an already installed Arch Linux system; Arch itself must be installed separately. An existing Fish installation is not removed automatically.
+The installer always installs one fixed profile: Niri, DMS, Zen Browser, Zsh, Neovim, detected drivers, and the Catppuccin theme. There are no compositor, shell, or app selection menus. `bash install.sh` asks for initial confirmation; `--defaults` skips only that prompt. The package manager may still ask you to confirm the full system upgrade; that confirmation is intentionally not automated. The installer does not reboot automatically. DMS is installed from the official Arch repositories as `dux-shell`; Zen Browser requires an AUR helper (`paru`, `yay`, `pikaur`, or `pakku`). Run it as a regular user on an already installed Arch Linux system; Arch itself must be installed separately. An existing Fish installation is not removed automatically.
 
 Dry-run shows the fixed package set and planned actions; it does not replace checking the changes on the target machine. When deploying over existing configuration, files are backed up with a `.backup-*` suffix before replacement.
 
@@ -101,7 +101,7 @@ The selection is stored outside the repository at `~/.local/share/donarch/curren
 bash scripts/set-wallpaper.sh
 ```
 
-Use `Super+Y` to open the DMS wallpaper browser. DMS settings include panel and theme options. The main theme files are in `configs/shared/DankMaterialShell/themes/catppuccin/`; DMS settings are in `configs/shared/DankMaterialShell/settings.json`.
+Use `Super+Y` to open the DMS wallpaper browser. The bottom dock is hidden by default; enable and customize it in DMS Settings under Dock. The main theme files are in `configs/shared/DankMaterialShell/themes/catppuccin/`; DMS settings are in `configs/shared/DankMaterialShell/settings.json`.
 
 Useful configuration locations:
 

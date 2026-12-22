@@ -1,2 +1,1 @@
-dms-shell-git
-quickshell
+dux-shell

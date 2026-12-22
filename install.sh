@@ -102,6 +102,7 @@ print_package_list() {
     echo ""
     echo "  $description:"
     while IFS= read -r package || [ -n "$package" ]; do
+        package="${package%$'\r'}"
         [[ -z "$package" || "$package" =~ ^# ]] && continue
         echo "    - $package"
     done < "$package_file"
@@ -131,7 +132,7 @@ show_install_plan() {
     print_package_list "$REPO_DIR/packages/apps-required.txt" "Required applications"
 
     echo ""
-    echo "  Desktop shell: quickshell, dms-shell-git (AUR)"
+    print_package_list "$REPO_DIR/packages/dms.txt" "Desktop shell"
 
     if [ -n "$CPU_MICROCODE_PACKAGE" ]; then
         echo ""
@@ -162,9 +163,9 @@ validate_niri_configuration() {
     local niri_config="$user_home/.config/niri/config.kdl"
     local dms_settings="$user_home/.config/DankMaterialShell/settings.json"
     local dms_theme="$user_home/.config/DankMaterialShell/themes/catppuccin/theme.json"
-    local niri_startup="$user_home/.config/niri/startup.kdl"
     local dms_startup="$user_home/.config/niri/dms/startup.kdl"
     local wallpaper="$user_home/.config/donarch/assets/wallpapers/main-wallpaper.jpg"
+    local desktop_launcher="$user_home/.local/bin/arch-dots-start-niri-desktop"
 
     if [ "$INSTALL_NIRI" != true ]; then
         return 0
@@ -193,11 +194,13 @@ validate_niri_configuration() {
         return 1
     fi
 
-    if ! command_exists swaybg || [ ! -f "$wallpaper" ]; then
-        log_error "Niri wallpaper support is incomplete (swaybg or the default wallpaper is missing)"
+    if [ ! -f "$desktop_launcher" ] || [ ! -f "$wallpaper" ]; then
+        log_error "Niri desktop startup or the default wallpaper is missing"
         return 1
     fi
-    if ! grep -Fq 'swaybg -i' "$niri_startup" || ! grep -Fq 'spawn-at-startup "dms" "run"' "$dms_startup"; then
+    if ! grep -Fq 'arch-dots-start-niri-desktop' "$dms_startup" ||
+        ! grep -Fq 'pkill -x waybar' "$desktop_launcher" ||
+        ! grep -Fq 'dms ipc call wallpaper set' "$desktop_launcher"; then
         log_error "Niri does not have the expected DMS or wallpaper startup commands"
         return 1
     fi
@@ -208,9 +211,9 @@ validate_niri_configuration() {
     fi
 
     if ! jq -e --arg theme "$dms_theme" \
-        '.customThemeFile == $theme and (.barConfigs | length == 1) and .barConfigs[0].screenPreferences == ["all"]' \
+        '.customThemeFile == $theme and .showDock == false and (.barConfigs | length == 1) and .barConfigs[0].screenPreferences == ["all"]' \
         "$dms_settings" >/dev/null; then
-        log_error "DMS settings are invalid or do not use the fixed universal theme and bar"
+        log_error "DMS settings are invalid or do not use the fixed universal theme, single bar, and hidden dock"
         return 1
     fi
     if ! jq -e . "$dms_theme" >/dev/null; then
@@ -218,7 +221,7 @@ validate_niri_configuration() {
         return 1
     fi
 
-    log_success "DMS theme, universal bar, and Niri wallpaper are ready"
+    log_success "DMS theme, single universal bar, hidden dock, and wallpaper startup are ready"
     return 0
 }
 
@@ -315,7 +318,7 @@ main() {
     
     install_hardware_support || die "Failed to install detected hardware support"
     
-    install_dms_packages || die "Failed to install DMS"
+    install_dms_packages "$REPO_DIR" || die "Failed to install DMS"
     install_required_apps "$REPO_DIR" || die "Failed to install required applications"
 
     # Deploy configurations
@@ -328,7 +331,7 @@ main() {
     apply_themes "$REPO_DIR" "$INSTALL_HYPRLAND" "$INSTALL_NIRI" || die "Failed to apply themes"
 
     # Setup greeter
-    setup_greeter || die "Failed to setup greetd"
+    setup_greeter "$REPO_DIR" || die "Failed to setup greetd"
 
     # Post-installation
     post_install

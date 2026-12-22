@@ -205,7 +205,7 @@
   "matugenTemplateDgop": true,
   "matugenTemplateKcolorscheme": true,
   "matugenTemplateVscode": true,
-  "showDock": true,
+  "showDock": false,
   "dockAutoHide": false,
   "dockGroupByApp": true,
   "dockOpenOnOverview": false,

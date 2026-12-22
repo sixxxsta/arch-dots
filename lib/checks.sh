@@ -41,7 +41,7 @@ detect_aur_helper() {
     elif command_exists pakku; then
         aur_helper="pakku"
     else
-        log_error "An AUR helper is required to install DMS and Zen Browser (paru, yay, pikaur, or pakku)"
+        log_error "An AUR helper is required to install Zen Browser (paru, yay, pikaur, or pakku)"
         return 1
     fi
 

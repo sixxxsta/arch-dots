@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -u
+
+if [[ "${EUID}" -eq 0 ]]; then
+    printf 'Do not start the Niri desktop shell as root.\n' >&2
+    exit 1
+fi
+
+wallpaper="${HOME}/.local/share/donarch/current-wallpaper"
+if [[ ! -r "$wallpaper" ]]; then
+    wallpaper="${HOME}/.config/donarch/assets/wallpapers/main-wallpaper.jpg"
+fi
+if [[ ! -r "$wallpaper" ]]; then
+    printf 'Arch Dots wallpaper is missing: %s\n' "$wallpaper" >&2
+    exit 1
+fi
+
+# DMS provides the bar and notifications; stop leftovers from older sessions.
+for unit in waybar.service mako.service noctalia.service noctalia-shell.service; do
+    if systemctl --user is-enabled "$unit" >/dev/null 2>&1; then
+        if ! systemctl --user disable --now "$unit" >/dev/null 2>&1; then
+            printf 'Could not disable the conflicting user service: %s\n' "$unit" >&2
+        fi
+    fi
+done
+
+pkill -x waybar >/dev/null 2>&1 || true
+pkill -x mako >/dev/null 2>&1 || true
+pkill -x noctalia-shell >/dev/null 2>&1 || true
+pkill -x swaybg >/dev/null 2>&1 || true
+
+if ! pgrep -x dms >/dev/null 2>&1; then
+    dms run >/dev/null 2>&1 &
+fi
+
+for attempt in {1..30}; do
+    if dms ipc call wallpaper set "$wallpaper" >/dev/null 2>&1; then
+        pkill -x waybar >/dev/null 2>&1 || true
+        pkill -x mako >/dev/null 2>&1 || true
+        pkill -x noctalia-shell >/dev/null 2>&1 || true
+        exit 0
+    fi
+    sleep 0.5
+done
+
+printf 'DMS did not accept the wallpaper command; using swaybg as a fallback.\n' >&2
+if ! command -v swaybg >/dev/null 2>&1; then
+    printf 'swaybg is not installed; wallpaper could not be applied.\n' >&2
+    exit 1
+fi
+
+swaybg -i "$wallpaper" -m fill >/dev/null 2>&1 &
+sleep 0.2
+if ! kill -0 "$!" >/dev/null 2>&1; then
+    printf 'swaybg failed to apply the wallpaper.\n' >&2
+    exit 1
+fi
