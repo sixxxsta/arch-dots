@@ -30,7 +30,7 @@ pkill -x noctalia-shell >/dev/null 2>&1 || true
 pkill -x swaybg >/dev/null 2>&1 || true
 
 if ! pgrep -x dms >/dev/null 2>&1; then
-    dms run >/dev/null 2>&1 &
+    dms run &
 fi
 
 sync_greeter_profile() {

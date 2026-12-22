@@ -76,11 +76,24 @@ ARCH_DOTS_NVIDIA_DRIVER_OVERRIDE=proprietary bash install.sh
 | Клавиши | Действие |
 | --- | --- |
 | `Super+T` или `Super+Enter` | Kitty |
+| `Super+L` или `Super+Space` | Поиск приложений DMS |
+| `Super+R` | Переключить ширину окна: 1/2, 2/3, весь экран |
+| `Super+Shift+R` | Переключить высоту окна |
+| `Super+Q` | Закрыть окно |
+| `Super+X` | Обзор рабочих пространств |
 | `Super+F` | Nemo |
 | `Super+B` | Zen Browser |
+| `Super+V` | Буфер обмена |
+| `Super+M` | Список процессов |
+| `Super+,` | Настройки DMS |
+| `Super+N` | Центр уведомлений |
 | `Super+Y` | Wallpaper browser DMS |
-| `Super+Shift+S` | Снимок экрана |
 | `Super+Alt+L` | Заблокировать экран |
+| `Super+1` … `Super+9` | Перейти на рабочее пространство |
+| `Super+Shift+S` | Снимок экрана |
+| `Super+Shift+?` | Показать подсказку по клавишам |
+
+`Super+L` открывает приложения; для перехода к колонке справа используй `Super+Right`.
 
 Полный список доступен через `Super+Shift+/` и в [конфигурации клавиш Niri](configs/niri/niri/binds.kdl).
 

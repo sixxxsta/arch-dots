@@ -82,9 +82,18 @@ fi
 grep -Fq 'include "dms/binds.kdl"' "$REPO_ROOT/configs/niri/niri/config.kdl"
 grep -Fq 'include "dms/startup.kdl"' "$REPO_ROOT/configs/niri/niri/config.kdl"
 grep -Fq 'arch-dots-start-niri-desktop' "$REPO_ROOT/configs/niri/niri/dms/startup.kdl"
+grep -Fq 'Mod+L hotkey-overlay-title="Application Launcher"' "$REPO_ROOT/configs/niri/niri/dms/binds.kdl"
+if grep -Fq 'Mod+L     { focus-column-right;' "$REPO_ROOT/configs/niri/niri/binds.kdl"; then
+    printf 'Super+L must launch the app search rather than move focus right.\n' >&2
+    exit 1
+fi
+grep -Fq 'Mod+R { switch-preset-column-width; }' "$REPO_ROOT/configs/niri/niri/binds.kdl"
+grep -A4 -F '"id": "lock_power"' "$REPO_ROOT/configs/shared/DankMaterialShell/settings.json" |
+    grep -Fq '"enabled": true'
 if ! grep -Fq 'pkill -x waybar' "$REPO_ROOT/scripts/start-niri-desktop.sh" ||
     ! grep -Fq 'pkill -x noctalia-shell' "$REPO_ROOT/scripts/start-niri-desktop.sh" ||
-    ! grep -Fq 'dms ipc call wallpaper set' "$REPO_ROOT/scripts/start-niri-desktop.sh"; then
+    ! grep -Fq 'dms ipc call wallpaper set' "$REPO_ROOT/scripts/start-niri-desktop.sh" ||
+    ! grep -Fq 'dms run &' "$REPO_ROOT/scripts/start-niri-desktop.sh"; then
     printf 'The DMS startup script does not clean up legacy bars or apply the wallpaper.\n' >&2
     exit 1
 fi
