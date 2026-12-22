@@ -171,9 +171,25 @@ setup_wallpapers() {
     # Setup for Niri
     if [ "$install_niri" = "true" ]; then
         local deployed_wallpaper="$user_home/.config/donarch/assets/wallpapers/main-wallpaper.jpg"
+        local dms_session_state="$user_home/.local/state/dms/session.json"
         if [ ! -f "$deployed_wallpaper" ]; then
             log_error "Default wallpaper is not available at the Niri startup path: $deployed_wallpaper"
             return 1
+        fi
+
+        if [ ! -e "$dms_session_state" ] && [ ! -L "$dms_session_state" ]; then
+            if ! command_exists jq; then
+                log_error "jq is required to initialize DMS with the default login wallpaper"
+                return 1
+            fi
+            mkdir -p "$(dirname "$dms_session_state")" || return 1
+            if ! jq -n --arg wallpaper "$deployed_wallpaper" \
+                '{wallpaperPath: $wallpaper}' > "$dms_session_state"; then
+                rm -f -- "$dms_session_state"
+                log_error "Could not initialize the DMS wallpaper state"
+                return 1
+            fi
+            log_success "Initialized DMS with the default wallpaper for the desktop and login screen"
         fi
 
         log_success "Niri default wallpaper is available at $deployed_wallpaper"

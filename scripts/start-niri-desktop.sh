@@ -33,11 +33,24 @@ if ! pgrep -x dms >/dev/null 2>&1; then
     dms run >/dev/null 2>&1 &
 fi
 
+sync_greeter_profile() {
+    if ! command -v dms-greeter >/dev/null 2>&1; then
+        printf 'DMS Greeter is unavailable; the login wallpaper will not be synchronized.\n' >&2
+        return 0
+    fi
+
+    local sync_output
+    if ! sync_output="$(dms-greeter sync --profile --yes 2>&1)"; then
+        printf 'Could not synchronize the DMS Greeter wallpaper profile:\n%s\n' "$sync_output" >&2
+    fi
+}
+
 for attempt in {1..30}; do
     if dms ipc call wallpaper set "$wallpaper" >/dev/null 2>&1; then
         pkill -x waybar >/dev/null 2>&1 || true
         pkill -x mako >/dev/null 2>&1 || true
         pkill -x noctalia-shell >/dev/null 2>&1 || true
+        sync_greeter_profile
         exit 0
     fi
     sleep 0.5

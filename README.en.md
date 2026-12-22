@@ -17,7 +17,7 @@ Personal Arch Linux configuration built around Niri, DankMaterialShell, and the 
 | Terminal and file manager | Kitty and Nemo |
 | Command-line shell | Zsh |
 | Editor | Minimal Neovim configuration with no heavy plugin stack |
-| Login manager | greetd + regreet |
+| Login manager | greetd + DMS Greeter |
 | Updates | Manual full system upgrade with `update`; separate update notifications |
 | Wallpapers | Image catalog, interactive selection menu, and DMS wallpaper browser |
 
@@ -38,7 +38,7 @@ bash install.sh --dry-run
 bash install.sh --defaults
 ```
 
-The installer always installs one fixed profile: Niri, DMS, Zen Browser, Zsh, Neovim, detected drivers, and the Catppuccin theme. There are no compositor, shell, or app selection menus. `bash install.sh` asks for initial confirmation; `--defaults` skips only that prompt. The package manager may still ask you to confirm the full system upgrade; that confirmation is intentionally not automated. The installer does not reboot automatically. DMS is installed from the official Arch repositories as `dux-shell`; Zen Browser requires an AUR helper (`paru`, `yay`, `pikaur`, or `pakku`). Run it as a regular user on an already installed Arch Linux system; Arch itself must be installed separately. An existing Fish installation is not removed automatically.
+The installer always installs one fixed profile: Niri, DMS, DMS Greeter, Zen Browser, Zsh, Neovim, detected drivers, and the Catppuccin theme. There are no compositor, shell, or app selection menus. `bash install.sh` asks for initial confirmation; `--defaults` skips only that prompt. The package manager may still ask you to confirm the full system upgrade; that confirmation is intentionally not automated. The installer does not reboot automatically. DMS is installed from the official Arch repositories as `dux-shell`; DMS Greeter and Zen Browser require an AUR helper (`paru`, `yay`, `pikaur`, or `pakku`). Run it as a regular user on an already installed Arch Linux system; Arch itself must be installed separately. An existing Fish installation is not removed automatically.
 
 Dry-run shows the fixed package set and planned actions; it does not replace checking the changes on the target machine. When deploying over existing configuration, files are backed up with a `.backup-*` suffix before replacement.
 
@@ -55,6 +55,10 @@ For NVIDIA, the installer selects a driver by the reported model: the open kerne
 After installing NVIDIA packages, the installer checks the module for the running kernel, attempts a DKMS rebuild if it is missing, and verifies `nvidia-smi` before enabling greetd. On hybrid systems it warns and can continue using detected AMD/Intel graphics; if there is no fallback GPU, it will not enable the graphical login.
 
 After installing microcode, the installer updates a recognized GRUB configuration or standard systemd-boot entries and creates backups. It does not automatically alter UKI entries or non-standard boot layouts; it prints manual guidance instead. Secure Boot and legacy GPUs requiring archived drivers need additional setup.
+
+For standard GRUB and systemd-boot entries, the installer also enables `quiet`, `loglevel=3`, and `systemd.show_status=auto`: routine boot messages are hidden while errors remain visible. Backups are made before changes. UKI entries are left untouched, and Plymouth is not installed.
+
+The login screen uses DMS Greeter to match the DMS theme and wallpaper. On a clean install the default wallpaper is configured before the first login, then the active wallpaper is synchronized to the login profile after sign-in. The obsolete separate `Niri (DMS)` entry is removed, leaving the standard Niri session.
 
 If your NVIDIA model is not recognized, check the exact GPU first. Only if you know the driver is compatible, you can explicitly select one:
 

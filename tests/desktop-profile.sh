@@ -41,8 +41,15 @@ install_dms_packages "$REPO_ROOT"
 
 grep -Fq 'pacman -Si dux-shell' "$TEST_LOG"
 grep -Fq 'pacman -S --needed --noconfirm dux-shell' "$TEST_LOG"
-if grep -Fq 'aur ' "$TEST_LOG"; then
-    printf 'DMS should install from the official repositories, not AUR.\n' >&2
+grep -Fq 'aur -S --needed --noconfirm dux-greeter-git' "$TEST_LOG"
+grep -Fxq 'greetd' "$REPO_ROOT/packages/login.txt"
+if tr -d '\r' < "$REPO_ROOT/packages/login.txt" | grep -Eq '^(greetd-regreet|cage)$'; then
+    printf 'The fixed profile must use DMS Greeter instead of Regreet and Cage.\n' >&2
+    exit 1
+fi
+grep -Fq 'shell /usr/bin/zsh' "$REPO_ROOT/configs/shared/kitty/kitty.conf"
+if grep -Fq 'fish' "$REPO_ROOT/configs/shared/kitty/kitty.conf"; then
+    printf 'Kitty must not reference the removed Fish shell.\n' >&2
     exit 1
 fi
 
@@ -88,9 +95,16 @@ get_user_home() {
 
 mkdir -p "$TEST_ROOT/home/.config/donarch"
 ln -s "$REPO_ROOT/assets" "$TEST_ROOT/home/.config/donarch/assets"
+jq() {
+    printf '{\n  "wallpaperPath": "%s"\n}\n' "$4"
+}
 setup_wallpapers "$REPO_ROOT" false true
 [[ -f "$TEST_ROOT/home/.config/donarch/assets/wallpapers/main-wallpaper.jpg" ]]
 [[ ! -e "$REPO_ROOT/configs/niri/niri/wallpapers" ]]
+grep -Fq '"wallpaperPath": "' "$TEST_ROOT/home/.local/state/dms/session.json"
+printf '{"wallpaperPath":"custom-wallpaper"}\n' > "$TEST_ROOT/home/.local/state/dms/session.json"
+setup_wallpapers "$REPO_ROOT" false true
+grep -Fq '"wallpaperPath":"custom-wallpaper"' "$TEST_ROOT/home/.local/state/dms/session.json"
 if ! tr -d '\r' < "$REPO_ROOT/configs/niri/DankMaterialShell/settings.json" |
     grep -Eq '"showDock"[[:space:]]*:[[:space:]]*false'; then
     printf 'The DMS dock should be hidden in the default profile.\n' >&2
@@ -104,6 +118,11 @@ cat > "$TEST_ROOT/bin/dms" <<'EOF'
 #!/usr/bin/env bash
 printf 'dms %s\n' "$*" >> "$TEST_LOG"
 [[ "$*" == "ipc call wallpaper set "* ]]
+EOF
+cat > "$TEST_ROOT/bin/dms-greeter" <<'EOF'
+#!/usr/bin/env bash
+printf 'dms-greeter %s\n' "$*" >> "$TEST_LOG"
+[[ "$*" == "sync --profile --yes" ]]
 EOF
 cat > "$TEST_ROOT/bin/pgrep" <<'EOF'
 #!/usr/bin/env bash
@@ -126,6 +145,7 @@ PATH="$TEST_ROOT/bin:$PATH" HOME="$TEST_ROOT/home" \
     bash "$REPO_ROOT/scripts/start-niri-desktop.sh"
 grep -Fq 'dms run' "$TEST_LOG"
 grep -Fq 'dms ipc call wallpaper set' "$TEST_LOG"
+grep -Fq 'dms-greeter sync --profile --yes' "$TEST_LOG"
 grep -Fq 'pkill -x waybar' "$TEST_LOG"
 
 printf 'Fixed Niri/DMS profile and wallpaper tests passed.\n'

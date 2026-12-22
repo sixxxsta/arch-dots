@@ -60,6 +60,20 @@ printf 'nvidia-smi %s\n' "$*" >> "$HARDWARE_TEST_LOG"
 printf 'Mock GeForce GPU\n'
 EOF
 
+cat > "$TEST_ROOT/bin/grub-mkconfig" <<'EOF'
+#!/usr/bin/env bash
+[[ "${GRUB_MKCONFIG_FAIL:-false}" != "true" ]] || exit 1
+while (($#)); do
+    if [[ "$1" == "-o" ]]; then
+        output="$2"
+        break
+    fi
+    shift
+done
+args="$(sed -n 's/^GRUB_CMDLINE_LINUX_DEFAULT="\([^"]*\)"$/\1/p' "$GRUB_TEST_DEFAULTS")"
+printf 'linux /vmlinuz-linux root=PARTUUID=test %s\n' "$args" > "$output"
+EOF
+
 chmod +x "$TEST_ROOT/bin/"*
 PATH="$TEST_ROOT/bin:$PATH"
 export PATH
@@ -148,4 +162,46 @@ grep -Fq 'initrd /initramfs-linux.img' "$TEST_ROOT/esp/loader/entries/arch.conf"
 configure_systemd_boot_microcode "intel-ucode.img" "$TEST_ROOT/esp"
 [[ "$(find "$TEST_ROOT/esp/loader/entries" -name 'arch.conf.backup-*' | wc -l)" -eq 1 ]]
 
-printf 'Hardware detection and microcode boot-entry tests passed.\n'
+mkdir -p "$TEST_ROOT/quiet-esp/loader/entries"
+cat > "$TEST_ROOT/quiet-esp/loader/entries/arch.conf" <<'EOF'
+title Arch
+linux /vmlinuz-linux
+options root=PARTUUID=test rw
+EOF
+cat > "$TEST_ROOT/quiet-esp/loader/entries/arch-uki.conf" <<'EOF'
+title Arch UKI
+efi /EFI/Linux/arch.efi
+options root=PARTUUID=test rw
+EOF
+configure_systemd_boot_quiet "$TEST_ROOT/quiet-esp"
+grep -Fq 'options root=PARTUUID=test rw quiet loglevel=3 systemd.show_status=auto' \
+    "$TEST_ROOT/quiet-esp/loader/entries/arch.conf"
+grep -Fq 'options root=PARTUUID=test rw' "$TEST_ROOT/quiet-esp/loader/entries/arch-uki.conf"
+[[ "$(find "$TEST_ROOT/quiet-esp/loader/entries" -name 'arch.conf.backup-*' | wc -l)" -eq 1 ]]
+configure_systemd_boot_quiet "$TEST_ROOT/quiet-esp"
+[[ "$(find "$TEST_ROOT/quiet-esp/loader/entries" -name 'arch.conf.backup-*' | wc -l)" -eq 1 ]]
+
+mkdir -p "$TEST_ROOT/grub"
+printf 'GRUB_CMDLINE_LINUX_DEFAULT="rw"\n' > "$TEST_ROOT/grub/default"
+printf 'old grub config\n' > "$TEST_ROOT/grub/grub.cfg"
+export GRUB_TEST_DEFAULTS="$TEST_ROOT/grub/default"
+configure_grub_quiet "$TEST_ROOT/grub/default" "$TEST_ROOT/grub/grub.cfg"
+grep -Fq 'GRUB_CMDLINE_LINUX_DEFAULT="rw quiet loglevel=3 systemd.show_status=auto"' \
+    "$TEST_ROOT/grub/default"
+grep -Fq 'quiet loglevel=3 systemd.show_status=auto' "$TEST_ROOT/grub/grub.cfg"
+[[ "$(find "$TEST_ROOT/grub" -name 'default.backup-*' | wc -l)" -eq 1 ]]
+[[ "$(find "$TEST_ROOT/grub" -name 'grub.cfg.backup-*' | wc -l)" -eq 1 ]]
+
+mkdir -p "$TEST_ROOT/grub-fail"
+printf 'GRUB_CMDLINE_LINUX_DEFAULT="rw"\n' > "$TEST_ROOT/grub-fail/default"
+printf 'old grub config\n' > "$TEST_ROOT/grub-fail/grub.cfg"
+export GRUB_TEST_DEFAULTS="$TEST_ROOT/grub-fail/default"
+if GRUB_MKCONFIG_FAIL=true configure_grub_quiet \
+    "$TEST_ROOT/grub-fail/default" "$TEST_ROOT/grub-fail/grub.cfg"; then
+    printf 'GRUB option update should fail when grub-mkconfig fails.\n' >&2
+    exit 1
+fi
+grep -Fxq 'GRUB_CMDLINE_LINUX_DEFAULT="rw"' "$TEST_ROOT/grub-fail/default"
+grep -Fxq 'old grub config' "$TEST_ROOT/grub-fail/grub.cfg"
+
+printf 'Hardware detection, microcode, and quiet boot tests passed.\n'

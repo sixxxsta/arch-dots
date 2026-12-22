@@ -68,7 +68,7 @@ The installer will:
   2. Fully update the system before installing packages
   3. Detect hardware and select matching graphics drivers and CPU microcode
   4. Install Niri, DMS, and the fixed application set
-  5. Install the greetd/regreet login screen
+  5. Install the DMS login screen with matching wallpaper and theme
   6. Deploy configuration files (via symlinks)
   7. Apply themes, wallpapers, and set up the display manager
 
@@ -112,7 +112,7 @@ show_install_plan() {
     log_step "Installation Preview (No Changes Applied)"
     echo "System actions:"
     echo "  - Full system upgrade before package installation"
-    echo "  - Configure greetd/regreet and Niri session before enabling the login manager"
+    echo "  - Configure greetd with DMS Greeter and the Niri session"
     echo "  - Verify the NVIDIA kernel module; attempt a DKMS rebuild if it is missing"
     echo "  - Enable PipeWire user audio services"
     echo "  - Verify Niri, DMS, the Catppuccin theme, and wallpaper startup"
