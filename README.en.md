@@ -36,9 +36,12 @@ bash install.sh --dry-run
 
 # Apply the configuration
 bash install.sh
+
+# Apply the recommended profile without selection menus
+bash install.sh --defaults
 ```
 
-Follow the installer prompts and reboot when finished. The installer offers desktop-shell selection and can set Zsh as your login shell. An existing Fish installation is not removed automatically.
+`--defaults` installs Niri with DMS and Zsh, skips optional apps and dcli, configures PipeWire, and does not reboot automatically. DMS requires an installed AUR helper (`paru` or `yay`). Run it as a regular user on an already installed Arch Linux system; Arch itself must be installed separately. An existing Fish installation is not removed automatically.
 
 Dry-run shows the selected packages and planned actions; it does not replace checking the changes on the target machine. When deploying over existing configuration, files are backed up with a `.backup-*` suffix before replacement.
 
@@ -55,6 +58,8 @@ The default login manager is greetd + regreet. `bash scripts/enable-pretty-login
 The installer detects display devices through PCI and identifies the CPU vendor. For AMD and Intel graphics it installs Mesa, the matching Vulkan driver, and firmware. Ryzen CPUs receive `amd-ucode`; Intel CPUs receive `intel-ucode`. Hybrid systems get packages for each detected GPU.
 
 For NVIDIA, the installer selects a driver by the reported model: the open kernel module for recognized Turing-and-newer GPUs, and proprietary DKMS for older models supported by the current driver branch. It detects headers for installed kernels via `/usr/lib/modules/*/pkgbase`. If it cannot identify the model or kernel headers safely, it stops instead of guessing. GPUs that need an archived driver branch (such as older Fermi/Kepler cards) are not installed automatically.
+
+After installing NVIDIA packages, the installer checks the module for the running kernel, attempts a DKMS rebuild if it is missing, and verifies `nvidia-smi` before enabling greetd. On hybrid systems it warns and can continue using detected AMD/Intel graphics; if there is no fallback GPU, it will not enable the graphical login.
 
 After installing microcode, the installer updates a recognized GRUB configuration or standard systemd-boot entries and creates backups. It does not automatically alter UKI entries or non-standard boot layouts; it prints manual guidance instead. Secure Boot and legacy GPUs requiring archived drivers need additional setup.
 

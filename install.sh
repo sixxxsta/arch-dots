@@ -24,11 +24,12 @@ INSTALL_DCLI=false
 SELECTED_SHELL="dms"  # Default to DMS
 OPTIONAL_APPS=()
 DRY_RUN=false
+DEFAULTS_MODE=false
 CREATE_CONFIG_BACKUP=false
 AUR_HELPER=""
 
 usage() {
-    echo "Usage: bash install.sh [--dry-run] [--help]"
+    echo "Usage: bash install.sh [--dry-run] [--defaults] [--help]"
 }
 
 parse_arguments() {
@@ -36,6 +37,9 @@ parse_arguments() {
         case "$arg" in
             --dry-run)
                 DRY_RUN=true
+                ;;
+            --defaults)
+                DEFAULTS_MODE=true
                 ;;
             -h|--help)
                 usage
@@ -82,6 +86,11 @@ EOF
         return
     fi
 
+    if [ "$DEFAULTS_MODE" = true ]; then
+        log_info "Defaults mode: recommended choices will be applied without optional apps or dcli"
+        return
+    fi
+
     if ! prompt_yes_no "Do you want to continue?" "y"; then
         echo ""
         log_info "Installation cancelled"
@@ -108,6 +117,12 @@ select_compositors() {
 # User selection menu for shell (dms or noctalia)
 select_shell() {
     log_step "Desktop Shell Selection"
+
+    if [ "$DEFAULTS_MODE" = true ]; then
+        SELECTED_SHELL="dms"
+        log_info "Defaults mode selected Dank Material Shell (DMS)"
+        return
+    fi
 
     echo "Which desktop shell would you like to use?"
     echo ""
@@ -148,6 +163,12 @@ select_shell() {
 select_optional_apps() {
     log_step "Optional Applications"
 
+    if [ "$DEFAULTS_MODE" = true ]; then
+        OPTIONAL_APPS=()
+        log_info "Defaults mode skips optional applications"
+        return
+    fi
+
     echo "Select optional applications to install (enter numbers separated by spaces, or press Enter to skip):"
     echo ""
     echo "1) Zen Browser (privacy-focused browser)"
@@ -181,6 +202,12 @@ select_optional_apps() {
 
 # Ask user if they want dcli integration
 select_dcli() {
+    if [ "$DEFAULTS_MODE" = true ]; then
+        INSTALL_DCLI=false
+        log_info "Defaults mode skips optional dcli integration"
+        return
+    fi
+
     clear
     if prompt_dcli_installation; then
         INSTALL_DCLI=true
@@ -195,6 +222,12 @@ select_dcli() {
 # Backup confirmation
 confirm_backup() {
     log_step "Configuration Backup"
+
+    if [ "$DEFAULTS_MODE" = true ]; then
+        CREATE_CONFIG_BACKUP=false
+        log_info "Defaults mode skips the full ~/.config backup; individual existing targets are still preserved"
+        return
+    fi
 
     log_info "Choose a full ~/.config backup; existing config targets are also preserved individually"
     echo ""
@@ -230,14 +263,20 @@ show_install_plan() {
     log_step "Installation Preview (No Changes Applied)"
     echo "System actions:"
     echo "  - Full system upgrade before package installation"
-    echo "  - Configure greetd/regreet and disable any active conflicting display manager"
+    echo "  - Configure greetd/regreet and Niri session before enabling the login manager"
+    echo "  - Verify the NVIDIA kernel module; attempt a DKMS rebuild if it is missing"
+    echo "  - Enable PipeWire user audio services"
     if [ "$CREATE_CONFIG_BACKUP" = true ]; then
         echo "  - Back up ~/.config"
     fi
     echo "  - Preserve any existing config target before replacing it with a symlink"
     echo "  - Deploy Niri, Zsh, Neovim, Kitty, and theme configuration under ~/.config"
     echo "  - Link the Zsh startup file to ~/.zshrc"
-    echo "  - Offer to set Zsh as the login shell (requires your confirmation)"
+    if [ "$DEFAULTS_MODE" = true ]; then
+        echo "  - Set Zsh as the login shell"
+    else
+        echo "  - Offer to set Zsh as the login shell (requires your confirmation)"
+    fi
     echo "  - Apply GTK theme settings and write GTK2/cursor configuration"
     echo "  - Add the update checker to ~/.local/bin and a user systemd timer"
     echo "  - Configure a daily update check (notifications only; no packages are installed)"
@@ -288,7 +327,11 @@ show_install_plan() {
         echo "  dcli integration: enabled"
     fi
     echo ""
-    log_info "Run 'bash install.sh' to apply this plan"
+    if [ "$DEFAULTS_MODE" = true ]; then
+        log_info "Run 'bash install.sh --defaults' to apply this plan"
+    else
+        log_info "Run 'bash install.sh' to apply this plan"
+    fi
 }
 
 # Validate Niri configuration after deployment
@@ -325,10 +368,13 @@ validate_niri_configuration() {
 post_install() {
     log_step "Post-Installation"
 
-    # Offer to set Zsh as the default shell
+    # Keep interactive installs opt-in; defaults mode follows the documented Zsh setup.
     if command_exists zsh; then
         echo ""
-        if prompt_yes_no "Set Zsh as your default shell?" "y"; then
+        if [ "$DEFAULTS_MODE" = true ]; then
+            sudo chsh -s "$(command -v zsh)" "$(detect_user)"
+            log_success "Default shell set to Zsh"
+        elif prompt_yes_no "Set Zsh as your default shell?" "y"; then
             sudo chsh -s "$(command -v zsh)" "$(detect_user)"
             log_success "Default shell set to Zsh"
         fi
@@ -375,7 +421,9 @@ post_install() {
     print_separator
     echo ""
 
-    if prompt_yes_no "Reboot now?" "n"; then
+    if [ "$DEFAULTS_MODE" = true ]; then
+        log_info "Defaults mode does not reboot automatically; reboot when you are ready"
+    elif prompt_yes_no "Reboot now?" "n"; then
         log_info "Rebooting..."
         sleep 2
         sudo reboot

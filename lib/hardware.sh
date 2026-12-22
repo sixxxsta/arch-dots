@@ -128,6 +128,69 @@ detect_nvidia_kernel_headers() {
     fi
 }
 
+rebuild_nvidia_kernel_module() {
+    local kernel_release="$1"
+
+    if ! sudo dkms autoinstall -k "$kernel_release"; then
+        log_error "DKMS could not build NVIDIA modules for kernel $kernel_release"
+        if command -v dkms >/dev/null 2>&1; then
+            dkms status || log_warn "Could not read DKMS status"
+        fi
+        return 1
+    fi
+    sudo depmod -a "$kernel_release"
+}
+
+validate_nvidia_kernel_module() {
+    local kernel_release
+    local gpu_names
+    local rebuilt=false
+
+    [[ -n "$NVIDIA_DRIVER_PACKAGE_FILE" ]] || return 0
+
+    kernel_release="$(uname -r)"
+    if ! modinfo -k "$kernel_release" nvidia >/dev/null 2>&1; then
+        log_warn "NVIDIA module is missing for the running kernel; rebuilding DKMS modules"
+        rebuild_nvidia_kernel_module "$kernel_release" || return 1
+        rebuilt=true
+    fi
+
+    if ! sudo modprobe nvidia; then
+        if [[ "$rebuilt" != true ]]; then
+            log_warn "Could not load the NVIDIA module; retrying after a DKMS rebuild"
+            rebuild_nvidia_kernel_module "$kernel_release" || return 1
+        fi
+        if ! sudo modprobe nvidia; then
+            log_error "Could not load the NVIDIA kernel module for $kernel_release"
+            log_info "Check 'dkms status' and 'sudo journalctl -b -k' for the module build/load error"
+            return 1
+        fi
+    fi
+
+    if ! command -v nvidia-smi >/dev/null 2>&1; then
+        log_error "nvidia-smi is unavailable after installing the NVIDIA driver"
+        return 1
+    fi
+
+    if ! gpu_names="$(nvidia-smi --query-gpu=name --format=csv,noheader 2>&1)"; then
+        log_error "The NVIDIA module loaded, but nvidia-smi cannot communicate with the GPU"
+        log_info "$gpu_names"
+        log_info "Check 'sudo journalctl -b -k' for the NVIDIA kernel error"
+        return 1
+    fi
+
+    log_success "NVIDIA kernel module is active: ${gpu_names//$'\n'/, }"
+}
+
+has_non_nvidia_gpu() {
+    local vendor
+
+    for vendor in "${HARDWARE_GPU_VENDORS[@]}"; do
+        [[ "$vendor" != "NVIDIA" ]] && return 0
+    done
+    return 1
+}
+
 detect_hardware() {
     local repo_dir="$1"
     local pci_devices_dir="${2:-/sys/bus/pci/devices}"
@@ -394,6 +457,14 @@ install_hardware_support() {
 
     if [[ -n "$NVIDIA_DRIVER_PACKAGE_FILE" ]]; then
         install_package_list "$NVIDIA_DRIVER_PACKAGE_FILE" "NVIDIA graphics driver" || return 1
+        if ! validate_nvidia_kernel_module; then
+            if has_non_nvidia_gpu; then
+                log_warn "NVIDIA could not be activated now; the detected integrated GPU remains available for the desktop"
+            else
+                log_error "No working fallback GPU is available; refusing to enable the graphical login"
+                return 1
+            fi
+        fi
     fi
 
     if [[ -n "$CPU_MICROCODE_IMAGE" ]]; then

@@ -13,7 +13,10 @@ disable_other_display_managers() {
     for dm in gdm sddm lightdm lxdm ly; do
         if systemctl is-enabled "${dm}.service" &>/dev/null; then
             log_warn "Disabling ${dm} display manager..."
-            sudo systemctl disable "${dm}.service" 2>/dev/null || true
+            if ! sudo systemctl disable "${dm}.service"; then
+                log_error "Could not disable conflicting ${dm}.service"
+                return 1
+            fi
             disabled_any=true
         fi
     done
@@ -21,7 +24,10 @@ disable_other_display_managers() {
     # Disable getty@tty1 to allow greetd to use it
     if systemctl is-enabled getty@tty1.service &>/dev/null; then
         log_warn "Disabling getty@tty1.service for greetd..."
-        sudo systemctl disable getty@tty1.service
+        if ! sudo systemctl disable getty@tty1.service; then
+            log_error "Could not disable getty@tty1.service"
+            return 1
+        fi
         disabled_any=true
     fi
 
@@ -39,7 +45,10 @@ enable_greetd() {
     if systemctl is-enabled greetd.service &>/dev/null; then
         log_info "greetd is already enabled"
     else
-        sudo systemctl enable greetd.service
+        if ! sudo systemctl enable greetd.service; then
+            log_error "Could not enable greetd.service"
+            return 1
+        fi
         log_success "greetd service enabled"
     fi
 }
@@ -48,14 +57,14 @@ enable_greetd() {
 configure_greetd() {
     log_info "Configuring greetd with regreet..."
 
-    sudo mkdir -p /etc/greetd
-    sudo tee /usr/local/bin/start-regreet > /dev/null << 'EOF'
+    sudo mkdir -p /etc/greetd || return 1
+    sudo tee /usr/local/bin/start-regreet > /dev/null << 'EOF' || return 1
 #!/bin/sh
 exec /usr/bin/cage -s -- /usr/bin/regreet
 EOF
-    sudo chmod +x /usr/local/bin/start-regreet
+    sudo chmod +x /usr/local/bin/start-regreet || return 1
 
-    sudo tee /etc/greetd/config.toml > /dev/null << 'EOF'
+    sudo tee /etc/greetd/config.toml > /dev/null << 'EOF' || return 1
 [terminal]
 vt = 1
 
@@ -66,7 +75,7 @@ EOF
 
     # Copy regreet sample config if available for a nicer default theme
     if [ -f /usr/share/doc/greetd-regreet/regreet.sample.toml ]; then
-        sudo cp /usr/share/doc/greetd-regreet/regreet.sample.toml /etc/greetd/regreet.toml
+        sudo cp /usr/share/doc/greetd-regreet/regreet.sample.toml /etc/greetd/regreet.toml || return 1
     fi
 
     log_success "greetd/regreet configuration complete"
@@ -80,13 +89,13 @@ create_session_files() {
 
     log_info "Creating Wayland session files..."
 
-    sudo mkdir -p /usr/share/wayland-sessions
+    sudo mkdir -p /usr/share/wayland-sessions || return 1
 
     # Create Hyprland session file
     if [ "$install_hyprland" = "true" ]; then
         local shell_name="Noctalia"
         [ "$selected_shell" = "dms" ] && shell_name="DMS"
-        sudo tee /usr/share/wayland-sessions/hyprland-dms.desktop > /dev/null << EOFHYPR
+        sudo tee /usr/share/wayland-sessions/hyprland-dms.desktop > /dev/null << EOFHYPR || return 1
 [Desktop Entry]
 Name=Hyprland (${shell_name})
 Comment=Hyprland with ${shell_name} shell
@@ -100,7 +109,7 @@ EOFHYPR
     if [ "$install_niri" = "true" ]; then
         local shell_name="Noctalia"
         [ "$selected_shell" = "dms" ] && shell_name="DMS"
-        sudo tee /usr/share/wayland-sessions/niri-dms.desktop > /dev/null << EOFNIRI
+        sudo tee /usr/share/wayland-sessions/niri-dms.desktop > /dev/null << EOFNIRI || return 1
 [Desktop Entry]
 Name=Niri (${shell_name})
 Comment=Niri with ${shell_name} shell
@@ -122,10 +131,19 @@ setup_greeter() {
     log_info "This step requires sudo privileges to configure the display manager"
     echo ""
 
-    disable_other_display_managers
-    enable_greetd
-    configure_greetd
-    create_session_files "$install_hyprland" "$install_niri" "$selected_shell"
+    if ! command_exists cage || ! command_exists regreet; then
+        log_error "cage and regreet must be installed before configuring greetd"
+        return 1
+    fi
+    if [ "$install_niri" = "true" ] && ! command_exists niri-session; then
+        log_error "niri-session is missing; the Niri login session cannot be started"
+        return 1
+    fi
+
+    configure_greetd || return 1
+    create_session_files "$install_hyprland" "$install_niri" "$selected_shell" || return 1
+    disable_other_display_managers || return 1
+    enable_greetd || return 1
 
     echo ""
     log_success "Display manager setup complete!"

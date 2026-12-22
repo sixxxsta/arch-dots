@@ -165,6 +165,17 @@ deploy_update_notifier() {
     log_success "Daily update notifications enabled (updates are never installed automatically)"
 }
 
+# Enable user audio services so PipeWire is ready at the first desktop login.
+enable_user_audio() {
+    if ! systemctl --user enable --now pipewire.socket pipewire-pulse.socket wireplumber.service; then
+        log_error "Could not enable PipeWire user services"
+        log_info "Run 'systemctl --user enable --now pipewire.socket pipewire-pulse.socket wireplumber.service' from your desktop user session"
+        return 1
+    fi
+
+    log_success "PipeWire audio services enabled for the current user"
+}
+
 # Deploy Hyprland configurations
 deploy_hyprland_configs() {
     local repo_dir="$1"
@@ -365,6 +376,7 @@ deploy_configurations() {
 
     # Always deploy shared configs
     deploy_shared_configs "$repo_dir" || return 1
+    enable_user_audio || return 1
     deploy_update_notifier "$repo_dir" || return 1
 
     # Deploy compositor-specific configs

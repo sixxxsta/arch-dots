@@ -32,9 +32,39 @@ cat > "$TEST_ROOT/bin/sudo" <<'EOF'
 exec "$@"
 EOF
 
-chmod +x "$TEST_ROOT/bin/lspci" "$TEST_ROOT/bin/sudo"
+cat > "$TEST_ROOT/bin/modinfo" <<'EOF'
+#!/usr/bin/env bash
+[[ "${NVIDIA_MODULE_MISSING:-false}" != "true" ]]
+EOF
+
+cat > "$TEST_ROOT/bin/dkms" <<'EOF'
+#!/usr/bin/env bash
+printf 'dkms %s\n' "$*" >> "$HARDWARE_TEST_LOG"
+EOF
+
+cat > "$TEST_ROOT/bin/depmod" <<'EOF'
+#!/usr/bin/env bash
+printf 'depmod %s\n' "$*" >> "$HARDWARE_TEST_LOG"
+EOF
+
+cat > "$TEST_ROOT/bin/modprobe" <<'EOF'
+#!/usr/bin/env bash
+printf 'modprobe %s\n' "$*" >> "$HARDWARE_TEST_LOG"
+[[ "${NVIDIA_MODPROBE_FAIL:-false}" != "true" ]]
+EOF
+
+cat > "$TEST_ROOT/bin/nvidia-smi" <<'EOF'
+#!/usr/bin/env bash
+printf 'nvidia-smi %s\n' "$*" >> "$HARDWARE_TEST_LOG"
+[[ "${NVIDIA_SMI_FAIL:-false}" != "true" ]] || exit 1
+printf 'Mock GeForce GPU\n'
+EOF
+
+chmod +x "$TEST_ROOT/bin/"*
 PATH="$TEST_ROOT/bin:$PATH"
 export PATH
+HARDWARE_TEST_LOG="$TEST_ROOT/hardware.log"
+export HARDWARE_TEST_LOG
 
 source "$REPO_ROOT/lib/hardware.sh"
 
@@ -84,6 +114,22 @@ ARCH_DOTS_NVIDIA_DRIVER_OVERRIDE=proprietary
 export ARCH_DOTS_NVIDIA_DRIVER_OVERRIDE
 detect_hardware "$REPO_ROOT" "$TEST_ROOT/pci" "$TEST_ROOT/cpuinfo" "$TEST_ROOT/modules"
 [[ "$NVIDIA_DRIVER_KIND" == "proprietary" ]]
+validate_nvidia_kernel_module
+grep -Fq 'modprobe nvidia' "$HARDWARE_TEST_LOG"
+grep -Fq 'nvidia-smi --query-gpu=name --format=csv,noheader' "$HARDWARE_TEST_LOG"
+if NVIDIA_MODULE_MISSING=true validate_nvidia_kernel_module; then
+    grep -Fq 'dkms autoinstall -k' "$HARDWARE_TEST_LOG"
+    grep -Fq 'depmod -a' "$HARDWARE_TEST_LOG"
+else
+    printf 'NVIDIA DKMS rebuild should recover the missing module in the mock test.\n' >&2
+    exit 1
+fi
+: > "$HARDWARE_TEST_LOG"
+if NVIDIA_MODPROBE_FAIL=true validate_nvidia_kernel_module; then
+    printf 'NVIDIA module validation should fail when modprobe fails.\n' >&2
+    exit 1
+fi
+grep -Fq 'dkms autoinstall -k' "$HARDWARE_TEST_LOG"
 unset ARCH_DOTS_NVIDIA_DRIVER_OVERRIDE
 
 printf 'microcode payload\n' > "$TEST_ROOT/esp/intel-ucode.img"
