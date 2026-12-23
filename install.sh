@@ -216,6 +216,11 @@ validate_niri_configuration() {
         log_error "DMS settings are invalid or do not use the fixed universal theme, single bar, and hidden dock"
         return 1
     fi
+    if jq -e '[.desktopWidgetInstances[]? | select(.widgetType == "systemMonitor" and .enabled != false)] | length > 0' \
+        "$dms_settings" >/dev/null; then
+        log_error "DMS system monitor desktop widget is enabled; remove it from the deployed profile"
+        return 1
+    fi
     if ! jq -e . "$dms_theme" >/dev/null; then
         log_error "The deployed Catppuccin DMS theme is not valid JSON"
         return 1

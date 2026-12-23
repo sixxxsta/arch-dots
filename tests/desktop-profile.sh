@@ -58,6 +58,10 @@ for settings_file in \
     "$REPO_ROOT/configs/niri/DankMaterialShell/settings.json" \
     "$REPO_ROOT/configs/hyprland/DankMaterialShell/settings.json"; do
     grep -Fq '"clockFormat": "24h"' "$settings_file"
+    if grep -Fq '"widgetType": "systemMonitor"' "$settings_file"; then
+        printf 'The fixed DMS profile must not pin the system monitor on the desktop.\n' >&2
+        exit 1
+    fi
 done
 
 tr -d '\r' < "$REPO_ROOT/packages/apps-required.txt" | grep -Fxq 'zen-browser-bin'

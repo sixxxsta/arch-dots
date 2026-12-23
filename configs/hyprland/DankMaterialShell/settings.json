@@ -563,56 +563,6 @@
           "y": 56.6328125
         }
       }
-    },
-    {
-      "id": "dw_sysmon_primary",
-      "widgetType": "systemMonitor",
-      "name": "System Monitor",
-      "enabled": true,
-      "config": {
-        "showHeader": true,
-        "transparency": 0.8,
-        "colorMode": "primary",
-        "customColor": {
-          "r": 1,
-          "g": 1,
-          "b": 1,
-          "a": 1,
-          "hsvHue": -1,
-          "hsvSaturation": 0,
-          "hsvValue": 1,
-          "hslHue": -1,
-          "hslSaturation": 0,
-          "hslLightness": 1,
-          "valid": true
-        },
-        "showCpu": true,
-        "showCpuGraph": true,
-        "showCpuTemp": true,
-        "showGpuTemp": false,
-        "gpuPciId": "",
-        "showMemory": true,
-        "showMemoryGraph": true,
-        "showNetwork": true,
-        "showNetworkGraph": true,
-        "showDisk": true,
-        "showTopProcesses": false,
-        "topProcessCount": 3,
-        "topProcessSortBy": "cpu",
-        "layoutMode": "auto",
-        "graphInterval": 60,
-        "displayPreferences": ["all"]
-      },
-      "positions": {
-        "DP-2": {
-          "x": 3103.05859375,
-          "y": 57.0859375
-        },
-        "DP-1": {
-          "x": 3071.8828125,
-          "y": 53.01171875
-        }
-      }
     }
   ],
   "configVersion": 4

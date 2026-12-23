@@ -137,7 +137,7 @@ wallpaper "$HOME/Pictures/my-wallpaper.jpg"
 bash scripts/set-wallpaper.sh
 ```
 
-Для выбора фона через DMS используйте `Super+Y`. Нижний док по умолчанию скрыт; его можно включить и настроить в настройках DMS в разделе Dock. Исходная тема находится в `configs/shared/DankMaterialShell/themes/catppuccin/`, параметры DMS — в `configs/shared/DankMaterialShell/settings.json`. Установщик DMS 2.x записывает их в `~/.config/dms`; старую папку `~/.config/DankMaterialShell` он архивирует с суффиксом `.backup-*`, не удаляя её содержимое.
+Для выбора фона через DMS используйте `Super+Y`. Нижний док по умолчанию скрыт; его можно включить и настроить в настройках DMS в разделе Dock. Виджет системного монитора на рабочий стол по умолчанию не закрепляется. Исходная тема находится в `configs/shared/DankMaterialShell/themes/catppuccin/`, параметры DMS — в `configs/shared/DankMaterialShell/settings.json`. Установщик DMS 2.x записывает их в `~/.config/dms`; старую папку `~/.config/DankMaterialShell` он архивирует с суффиксом `.backup-*`, не удаляя её содержимое.
 
 Основные точки настройки:
 
