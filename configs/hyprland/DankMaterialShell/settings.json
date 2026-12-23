@@ -219,7 +219,7 @@
   "modalDarkenBackground": true,
   "lockScreenShowPowerActions": true,
   "lockScreenShowSystemIcons": true,
-  "lockScreenShowTime": true,
+  "lockScreenShowTime": false,
   "lockScreenShowDate": true,
   "lockScreenShowProfileImage": true,
   "lockScreenShowPasswordField": true,

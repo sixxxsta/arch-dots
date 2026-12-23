@@ -29,8 +29,17 @@ pkill -x mako >/dev/null 2>&1 || true
 pkill -x noctalia-shell >/dev/null 2>&1 || true
 pkill -x swaybg >/dev/null 2>&1 || true
 
+if ! command -v dms >/dev/null 2>&1; then
+    printf 'DMS is not installed or is not available in PATH; the desktop shell cannot start.\n' >&2
+    exit 1
+fi
+
+if ! pgrep -x dms >/dev/null 2>&1; then
+    dms run >/dev/null 2>&1 &
+fi
+
 if [[ -z "$wallpaper" ]]; then
-    printf 'No wallpaper is available; DMS was started independently and will keep the desktop shell active.\n' >&2
+    printf 'No wallpaper is available; DMS will keep the desktop shell active.\n' >&2
     exit 0
 fi
 
@@ -43,12 +52,6 @@ if command -v swaybg >/dev/null 2>&1; then
         printf 'swaybg could not start the early wallpaper fallback.\n' >&2
         swaybg_pid=""
     fi
-fi
-
-if ! command -v dms >/dev/null 2>&1; then
-    printf 'DMS is not installed or is not available in PATH; keeping the swaybg wallpaper fallback.\n' >&2
-    [[ -n "$swaybg_pid" ]] || exit 1
-    exit 0
 fi
 
 sync_greeter_profile() {

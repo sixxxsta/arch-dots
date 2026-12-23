@@ -63,7 +63,17 @@ for settings_file in \
         printf 'The fixed DMS profile must leave the desktop center empty.\n' >&2
         exit 1
     fi
+    if ! jq -e '.lockScreenShowTime == false and
+        ([.lockScreenWidgetInstances[]? | select(.id == "lock_clock" and .enabled == true)] | length == 0)' \
+        "$settings_file" >/dev/null; then
+        printf 'The fixed DMS profile must not show a centered lock-screen clock.\n' >&2
+        exit 1
+    fi
 done
+if grep -Fq 'date +"%H:%M:%S"' "$REPO_ROOT/configs/hyprland/hypr/hyprlock.conf"; then
+    printf 'Hyprlock must not draw a centered time label over the wallpaper.\n' >&2
+    exit 1
+fi
 
 tr -d '\r' < "$REPO_ROOT/packages/apps-required.txt" | grep -Fxq 'zen-browser-bin'
 if tr -d '\r' < "$REPO_ROOT/packages/niri.txt" | grep -Eq '^(mako|waybar|swayidle|sway-audio-idle-inhibit-git)$'; then
@@ -152,7 +162,7 @@ ln -s "$REPO_ROOT/assets/wallpapers/main-wallpaper.jpg" \
 cat > "$TEST_ROOT/bin/dms" <<'EOF'
 #!/usr/bin/env bash
 printf 'dms %s\n' "$*" >> "$TEST_LOG"
-[[ "$*" == "ipc call wallpaper set "* ]]
+[[ "$*" == "run" || "$*" == "ipc call wallpaper set "* ]]
 EOF
 cat > "$TEST_ROOT/bin/dms-greeter" <<'EOF'
 #!/usr/bin/env bash
@@ -201,6 +211,7 @@ if grep -Fq 'dms ipc call wallpaper set' "$TEST_LOG"; then
     printf 'DMS wallpaper IPC must not be called with a missing wallpaper.\n' >&2
     exit 1
 fi
-grep -Fq 'DMS was started independently' "$TEST_ROOT/no-wallpaper.log"
+grep -Fq 'dms run' "$TEST_LOG"
+grep -Fq 'DMS will keep the desktop shell active' "$TEST_ROOT/no-wallpaper.log"
 
 printf 'Fixed Niri/DMS profile and wallpaper tests passed.\n'

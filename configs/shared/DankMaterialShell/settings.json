@@ -223,7 +223,7 @@
     {
       "id": "lock_clock",
       "widgetType": "desktopClock",
-      "enabled": true,
+      "enabled": false,
       "config": {
         "displayPreferences": ["all"],
         "syncPositionAcrossScreens": true,
@@ -298,7 +298,7 @@
     }
   ],
   "lockScreenShowSystemIcons": true,
-  "lockScreenShowTime": true,
+  "lockScreenShowTime": false,
   "lockScreenShowDate": true,
   "lockScreenShowProfileImage": true,
   "lockScreenShowPasswordField": true,
