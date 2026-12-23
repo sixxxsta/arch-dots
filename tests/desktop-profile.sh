@@ -162,7 +162,7 @@ ln -s "$REPO_ROOT/assets/wallpapers/main-wallpaper.jpg" \
 cat > "$TEST_ROOT/bin/dms" <<'EOF'
 #!/usr/bin/env bash
 printf 'dms %s\n' "$*" >> "$TEST_LOG"
-[[ "$*" == "run" || "$*" == "ipc call wallpaper set "* ]]
+[[ "$*" == "ipc call wallpaper set "* ]]
 EOF
 cat > "$TEST_ROOT/bin/dms-greeter" <<'EOF'
 #!/usr/bin/env bash
@@ -211,7 +211,10 @@ if grep -Fq 'dms ipc call wallpaper set' "$TEST_LOG"; then
     printf 'DMS wallpaper IPC must not be called with a missing wallpaper.\n' >&2
     exit 1
 fi
-grep -Fq 'dms run' "$TEST_LOG"
 grep -Fq 'DMS will keep the desktop shell active' "$TEST_ROOT/no-wallpaper.log"
+if grep -Fq 'dms run' "$TEST_LOG"; then
+    printf 'DMS startup must remain owned by the graphical-session service.\n' >&2
+    exit 1
+fi
 
 printf 'Fixed Niri/DMS profile and wallpaper tests passed.\n'

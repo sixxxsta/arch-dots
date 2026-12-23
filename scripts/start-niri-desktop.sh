@@ -34,10 +34,6 @@ if ! command -v dms >/dev/null 2>&1; then
     exit 1
 fi
 
-if ! pgrep -x dms >/dev/null 2>&1; then
-    dms run >/dev/null 2>&1 &
-fi
-
 if [[ -z "$wallpaper" ]]; then
     printf 'No wallpaper is available; DMS will keep the desktop shell active.\n' >&2
     exit 0
