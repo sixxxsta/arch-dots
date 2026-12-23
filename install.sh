@@ -216,9 +216,10 @@ validate_niri_configuration() {
         log_error "DMS settings are invalid or do not use the fixed universal theme, single bar, and hidden dock"
         return 1
     fi
-    if jq -e '[.desktopWidgetInstances[]? | select(.widgetType == "systemMonitor" and .enabled != false)] | length > 0' \
+    if jq -e '(.desktopClockEnabled == true) or (.systemMonitorEnabled == true) or
+        ([.desktopWidgetInstances[]? | select(.enabled != false)] | length > 0)' \
         "$dms_settings" >/dev/null; then
-        log_error "DMS system monitor desktop widget is enabled; remove it from the deployed profile"
+        log_error "DMS desktop widgets are enabled; the default profile must leave the desktop center empty"
         return 1
     fi
     if ! jq -e . "$dms_theme" >/dev/null; then
@@ -226,7 +227,7 @@ validate_niri_configuration() {
         return 1
     fi
 
-    log_success "DMS theme, single universal bar, hidden dock, and wallpaper startup are ready"
+    log_success "DMS theme, single universal bar, hidden dock, empty desktop, and wallpaper startup are ready"
     return 0
 }
 

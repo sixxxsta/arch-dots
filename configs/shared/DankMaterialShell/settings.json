@@ -408,7 +408,7 @@
       "popupGapsManual": 4
     }
   ],
-  "desktopClockEnabled": true,
+  "desktopClockEnabled": false,
   "desktopClockStyle": "digital",
   "desktopClockTransparency": 0.8,
   "desktopClockColorMode": "secondary",
@@ -433,7 +433,7 @@
   "desktopClockWidth": 280,
   "desktopClockHeight": 180,
   "desktopClockDisplayPreferences": ["all"],
-  "systemMonitorEnabled": true,
+  "systemMonitorEnabled": false,
   "systemMonitorShowHeader": true,
   "systemMonitorTransparency": 0.8,
   "systemMonitorColorMode": "primary",
@@ -473,36 +473,6 @@
   "systemMonitorVariants": [],
   "desktopWidgetPositions": {},
   "desktopWidgetGridSettings": {},
-  "desktopWidgetInstances": [
-    {
-      "id": "dw_clock_primary",
-      "widgetType": "desktopClock",
-      "name": "Desktop Clock",
-      "enabled": true,
-      "config": {
-        "style": "digital",
-        "transparency": 0.8,
-        "colorMode": "secondary",
-        "customColor": {
-          "r": 1,
-          "g": 1,
-          "b": 1,
-          "a": 1,
-          "hsvHue": -1,
-          "hsvSaturation": 0,
-          "hsvValue": 1,
-          "hslHue": -1,
-          "hslSaturation": 0,
-          "hslLightness": 1,
-          "valid": true
-        },
-        "showDate": true,
-        "showAnalogNumbers": false,
-        "showAnalogSeconds": true,
-        "displayPreferences": ["all"]
-      },
-      "positions": {}
-    }
-  ],
+  "desktopWidgetInstances": [],
   "configVersion": 4
 }

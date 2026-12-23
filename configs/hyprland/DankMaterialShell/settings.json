@@ -443,7 +443,7 @@
       "scrollYBehavior": "workspace"
     }
   ],
-  "desktopClockEnabled": true,
+  "desktopClockEnabled": false,
   "desktopClockStyle": "digital",
   "desktopClockTransparency": 0.8,
   "desktopClockColorMode": "secondary",
@@ -468,7 +468,7 @@
   "desktopClockWidth": 280,
   "desktopClockHeight": 180,
   "desktopClockDisplayPreferences": ["all"],
-  "systemMonitorEnabled": true,
+  "systemMonitorEnabled": false,
   "systemMonitorShowHeader": true,
   "systemMonitorTransparency": 0.8,
   "systemMonitorColorMode": "primary",
@@ -506,64 +506,8 @@
   "systemMonitorHeight": 480,
   "systemMonitorDisplayPreferences": ["all"],
   "systemMonitorVariants": [],
-  "desktopWidgetPositions": {
-    "desktopClock": {
-      "DP-1": {
-        "x": 0,
-        "y": 437.26171875
-      },
-      "DP-2": {
-        "x": 2338.28515625,
-        "y": 63.47265625
-      }
-    },
-    "systemMonitor": {
-      "DP-2": {
-        "x": 2227.66796875,
-        "y": 273.10546875
-      }
-    }
-  },
+  "desktopWidgetPositions": {},
   "desktopWidgetGridSettings": {},
-  "desktopWidgetInstances": [
-    {
-      "id": "dw_clock_primary",
-      "widgetType": "desktopClock",
-      "name": "Desktop Clock",
-      "enabled": true,
-      "config": {
-        "style": "digital",
-        "transparency": 0.8,
-        "colorMode": "secondary",
-        "customColor": {
-          "r": 1,
-          "g": 1,
-          "b": 1,
-          "a": 1,
-          "hsvHue": -1,
-          "hsvSaturation": 0,
-          "hsvValue": 1,
-          "hslHue": -1,
-          "hslSaturation": 0,
-          "hslLightness": 1,
-          "valid": true
-        },
-        "showDate": true,
-        "showAnalogNumbers": false,
-        "showAnalogSeconds": true,
-        "displayPreferences": ["all"]
-      },
-      "positions": {
-        "DP-2": {
-          "x": 54.17578125,
-          "y": 55.06640625
-        },
-        "DP-1": {
-          "x": 15.66015625,
-          "y": 56.6328125
-        }
-      }
-    }
-  ],
+  "desktopWidgetInstances": [],
   "configVersion": 4
 }

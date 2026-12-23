@@ -342,6 +342,13 @@ merge_dms_configs() {
         rm -f -- "$temp_settings" "$processed_settings"
         return 1
     fi
+    if jq -e '(.desktopClockEnabled == true) or (.systemMonitorEnabled == true) or
+        ([.desktopWidgetInstances[]? | select(.enabled != false)] | length > 0)' \
+        "$processed_settings" >/dev/null; then
+        log_error "Merged DMS settings must not enable desktop widgets"
+        rm -f -- "$temp_settings" "$processed_settings"
+        return 1
+    fi
 
     if [ -e "$dms_dir/settings.json" ] || [ -L "$dms_dir/settings.json" ]; then
         backup="$dms_dir/settings.json.backup-$(date +%Y%m%d_%H%M%S)"

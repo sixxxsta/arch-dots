@@ -58,8 +58,9 @@ for settings_file in \
     "$REPO_ROOT/configs/niri/DankMaterialShell/settings.json" \
     "$REPO_ROOT/configs/hyprland/DankMaterialShell/settings.json"; do
     grep -Fq '"clockFormat": "24h"' "$settings_file"
-    if grep -Fq '"widgetType": "systemMonitor"' "$settings_file"; then
-        printf 'The fixed DMS profile must not pin the system monitor on the desktop.\n' >&2
+    if ! jq -e '.desktopClockEnabled == false and .systemMonitorEnabled == false and
+        (.desktopWidgetInstances | length == 0)' "$settings_file" >/dev/null; then
+        printf 'The fixed DMS profile must leave the desktop center empty.\n' >&2
         exit 1
     fi
 done
@@ -170,6 +171,11 @@ cat > "$TEST_ROOT/bin/systemctl" <<'EOF'
 #!/usr/bin/env bash
 exit 1
 EOF
+cat > "$TEST_ROOT/bin/swaybg" <<'EOF'
+#!/usr/bin/env bash
+printf 'swaybg %s\n' "$*" >> "$TEST_LOG"
+exec /usr/bin/sleep 30
+EOF
 cat > "$TEST_ROOT/bin/sleep" <<'EOF'
 #!/usr/bin/env bash
 exit 0
@@ -180,6 +186,12 @@ PATH="$TEST_ROOT/bin:$PATH" HOME="$TEST_ROOT/home" \
 grep -Fq 'dms ipc call wallpaper set' "$TEST_LOG"
 grep -Fq 'dms-greeter sync --profile --yes' "$TEST_LOG"
 grep -Fq 'pkill -x waybar' "$TEST_LOG"
+grep -Fq 'swaybg -i ' "$TEST_LOG"
+if (( $(grep -nF 'swaybg -i ' "$TEST_LOG" | head -n 1 | cut -d: -f1) >=
+    $(grep -nF 'dms ipc call wallpaper set' "$TEST_LOG" | head -n 1 | cut -d: -f1) )); then
+    printf 'The wallpaper fallback must start before DMS wallpaper initialization.\n' >&2
+    exit 1
+fi
 
 mkdir -p "$TEST_ROOT/home-without-wallpaper"
 : > "$TEST_LOG"

@@ -125,7 +125,7 @@ The selection is stored outside the repository at `~/.local/share/donarch/curren
 bash scripts/set-wallpaper.sh
 ```
 
-Use `Super+Y` to open the DMS wallpaper browser. The bottom dock is hidden by default; enable and customize it in DMS Settings under Dock. The system-monitor desktop widget is not pinned by default. Source theme files are in `configs/shared/DankMaterialShell/themes/catppuccin/`; DMS settings are in `configs/shared/DankMaterialShell/settings.json`. The installer deploys these to `~/.config/dms` for DMS 2.x and archives the old `~/.config/DankMaterialShell` directory with a `.backup-*` suffix without deleting its contents.
+Use `Super+Y` to open the DMS wallpaper browser. The bottom dock is hidden by default; enable and customize it in DMS Settings under Dock. Desktop widgets are disabled so the center stays clear; the clock remains on the top bar and lock screen. Source theme files are in `configs/shared/DankMaterialShell/themes/catppuccin/`; DMS settings are in `configs/shared/DankMaterialShell/settings.json`. The installer deploys these to `~/.config/dms` for DMS 2.x and archives the old `~/.config/DankMaterialShell` directory with a `.backup-*` suffix without deleting its contents.
 
 Useful configuration locations:
 
