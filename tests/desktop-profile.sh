@@ -14,6 +14,7 @@ for library in utils.sh packages.sh themes.sh; do
 done
 source "$TEST_ROOT/lib/packages.sh"
 source "$TEST_ROOT/lib/themes.sh"
+source "$REPO_ROOT/lib/dotfiles.sh"
 
 pacman() {
     printf 'pacman %s\n' "$*" >> "$TEST_LOG"
@@ -88,11 +89,21 @@ fi
 grep -Fq 'include "dms/binds.kdl"' "$REPO_ROOT/configs/niri/niri/config.kdl"
 grep -Fq 'include "dms/startup.kdl"' "$REPO_ROOT/configs/niri/niri/config.kdl"
 grep -Fq 'arch-dots-start-niri-desktop' "$REPO_ROOT/configs/niri/niri/dms/startup.kdl"
+grep -Fq 'local dms_dir="$config_dir/dms"' "$REPO_ROOT/lib/dotfiles.sh"
+grep -Fq 'local dms_settings="$user_home/.config/dms/settings.json"' "$REPO_ROOT/install.sh"
+grep -Fq 'local dms_theme="$user_home/.config/dms/themes/catppuccin/theme.json"' "$REPO_ROOT/install.sh"
 if grep -Eq 'spawn-at-startup.*dms.*run|arch-dots-run-dms' \
     "$REPO_ROOT/configs/niri/niri/dms/startup.kdl" "$REPO_ROOT/lib/dotfiles.sh"; then
     printf 'DMS must be started by its graphical-session systemd unit, not Niri autostart.\n' >&2
     exit 1
 fi
+legacy_dms_dir="$TEST_ROOT/dms-config/DankMaterialShell"
+mkdir -p "$legacy_dms_dir"
+printf 'preserve old DMS config\n' > "$legacy_dms_dir/settings.json"
+archive_legacy_dms_config "$TEST_ROOT/dms-config"
+[[ ! -e "$legacy_dms_dir" ]]
+legacy_backup="$(find "$TEST_ROOT/dms-config" -maxdepth 1 -type d -name 'DankMaterialShell.backup-*' -print -quit)"
+[[ -n "$legacy_backup" && -f "$legacy_backup/settings.json" ]]
 grep -Fq 'Mod+L hotkey-overlay-title="Application Launcher"' "$REPO_ROOT/configs/niri/niri/dms/binds.kdl"
 if grep -Fq 'Mod+L     { focus-column-right;' "$REPO_ROOT/configs/niri/niri/binds.kdl"; then
     printf 'Super+L must launch the app search rather than move focus right.\n' >&2

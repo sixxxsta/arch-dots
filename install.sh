@@ -161,8 +161,8 @@ validate_niri_configuration() {
     local user_home
     user_home="$(get_user_home)"
     local niri_config="$user_home/.config/niri/config.kdl"
-    local dms_settings="$user_home/.config/DankMaterialShell/settings.json"
-    local dms_theme="$user_home/.config/DankMaterialShell/themes/catppuccin/theme.json"
+    local dms_settings="$user_home/.config/dms/settings.json"
+    local dms_theme="$user_home/.config/dms/themes/catppuccin/theme.json"
     local dms_startup="$user_home/.config/niri/dms/startup.kdl"
     local wallpaper="$user_home/.config/donarch/assets/wallpapers/main-wallpaper.jpg"
     local desktop_launcher="$user_home/.local/bin/arch-dots-start-niri-desktop"

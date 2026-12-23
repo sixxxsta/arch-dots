@@ -252,13 +252,37 @@ deploy_niri_configs() {
     log_success "Niri configurations deployed"
 }
 
+# Keep the old DMS config directory out of the v2 config lookup path without
+# deleting user data. DMS 2.x reads ~/.config/dms.
+archive_legacy_dms_config() {
+    local config_dir="$1"
+    local legacy_dir="$config_dir/DankMaterialShell"
+    local backup
+
+    if [ ! -e "$legacy_dir" ] && [ ! -L "$legacy_dir" ]; then
+        return 0
+    fi
+
+    backup="$legacy_dir.backup-$(date +%Y%m%d_%H%M%S%N)"
+    if [ -e "$backup" ] || [ -L "$backup" ]; then
+        log_error "Legacy DMS config backup already exists: $backup"
+        return 1
+    fi
+    if ! mv -- "$legacy_dir" "$backup"; then
+        log_error "Could not archive legacy DMS config directory: $legacy_dir"
+        return 1
+    fi
+
+    log_warn "Archived legacy DMS 1.x config to $backup; DMS 2.x uses $config_dir/dms"
+}
+
 # Merge DMS settings (base + compositor-specific)
 merge_dms_configs() {
     local repo_dir="$1"
     local compositor="$2"  # "hyprland" or "niri"
     local user_home=$(get_user_home)
     local config_dir="$user_home/.config"
-    local dms_dir="$config_dir/DankMaterialShell"
+    local dms_dir="$config_dir/dms"
     local base_settings="$repo_dir/configs/shared/DankMaterialShell/settings.json"
     local compositor_settings="$repo_dir/configs/$compositor/DankMaterialShell/settings.json"
     local theme_source="$repo_dir/configs/$compositor/DankMaterialShell/themes"
@@ -354,6 +378,8 @@ merge_dms_configs() {
             return 1
         fi
     done
+
+    archive_legacy_dms_config "$config_dir" || return 1
 
     log_success "DMS configurations merged"
 }
