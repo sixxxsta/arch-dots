@@ -1,2 +1,1 @@
-spawn-at-startup "bash" "$HOME/.local/bin/arch-dots-run-dms"
 spawn-sh-at-startup "exec bash \"$HOME/.local/bin/arch-dots-start-niri-desktop\""

@@ -87,6 +87,26 @@ Show the full shortcut overlay with `Super+Shift+/`, or see the [Niri key config
 
 ## Wallpapers and appearance
 
+### Time and time zone
+
+Change the DMS clock display with `Super+,` → **Date & Time** → **Time** → **Format**. Arch Dots defaults to a 24-hour clock.
+
+This only changes the display format, not the system clock. In the screenshot, DMS shows `3:35 PM` and the journal shows `15:32`: they agree, but the panel uses a 12-hour format. If the time is wrong for your location, check the system time zone:
+
+```bash
+timedatectl status
+timedatectl list-timezones | grep -i almaty
+```
+
+For a computer in Kazakhstan, you can set `Asia/Almaty` and enable network time synchronization:
+
+```bash
+sudo timedatectl set-timezone Asia/Almaty
+sudo timedatectl set-ntp true
+```
+
+If you are elsewhere, replace `Asia/Almaty` with your own time zone. Verify the result with `timedatectl status`.
+
 Choose a wallpaper for the current session and future Niri sessions:
 
 ```bash

@@ -13,7 +13,7 @@
   "cornerRadius": 2,
   "niriLayoutGapsOverride": -1,
   "niriLayoutRadiusOverride": 2,
-  "use24HourClock": false,
+  "clockFormat": "24h",
   "showSeconds": false,
   "useFahrenheit": true,
   "nightModeEnabled": false,

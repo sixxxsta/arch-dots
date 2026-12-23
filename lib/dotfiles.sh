@@ -371,8 +371,6 @@ deploy_configurations() {
 
     # Always deploy shared configs
     deploy_shared_configs "$repo_dir" || return 1
-    create_symlink "$repo_dir/scripts/run-dms.sh" \
-        "$(get_user_home)/.local/bin/arch-dots-run-dms" || return 1
     create_symlink "$repo_dir/scripts/start-niri-desktop.sh" \
         "$(get_user_home)/.local/bin/arch-dots-start-niri-desktop" || return 1
     enable_user_audio || return 1

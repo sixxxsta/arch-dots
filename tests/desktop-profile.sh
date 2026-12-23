@@ -52,6 +52,12 @@ if grep -Fq 'fish' "$REPO_ROOT/configs/shared/kitty/kitty.conf"; then
     printf 'Kitty must not reference the removed Fish shell.\n' >&2
     exit 1
 fi
+for settings_file in \
+    "$REPO_ROOT/configs/shared/DankMaterialShell/settings.json" \
+    "$REPO_ROOT/configs/niri/DankMaterialShell/settings.json" \
+    "$REPO_ROOT/configs/hyprland/DankMaterialShell/settings.json"; do
+    grep -Fq '"clockFormat": "24h"' "$settings_file"
+done
 
 tr -d '\r' < "$REPO_ROOT/packages/apps-required.txt" | grep -Fxq 'zen-browser-bin'
 if tr -d '\r' < "$REPO_ROOT/packages/niri.txt" | grep -Eq '^(mako|waybar|swayidle|sway-audio-idle-inhibit-git)$'; then
@@ -82,9 +88,11 @@ fi
 grep -Fq 'include "dms/binds.kdl"' "$REPO_ROOT/configs/niri/niri/config.kdl"
 grep -Fq 'include "dms/startup.kdl"' "$REPO_ROOT/configs/niri/niri/config.kdl"
 grep -Fq 'arch-dots-start-niri-desktop' "$REPO_ROOT/configs/niri/niri/dms/startup.kdl"
-grep -Fq 'spawn-at-startup "bash" "$HOME/.local/bin/arch-dots-run-dms"' \
-    "$REPO_ROOT/configs/niri/niri/dms/startup.kdl"
-grep -Fq 'arch-dots-run-dms' "$REPO_ROOT/lib/dotfiles.sh"
+if grep -Eq 'spawn-at-startup.*dms.*run|arch-dots-run-dms' \
+    "$REPO_ROOT/configs/niri/niri/dms/startup.kdl" "$REPO_ROOT/lib/dotfiles.sh"; then
+    printf 'DMS must be started by its graphical-session systemd unit, not Niri autostart.\n' >&2
+    exit 1
+fi
 grep -Fq 'Mod+L hotkey-overlay-title="Application Launcher"' "$REPO_ROOT/configs/niri/niri/dms/binds.kdl"
 if grep -Fq 'Mod+L     { focus-column-right;' "$REPO_ROOT/configs/niri/niri/binds.kdl"; then
     printf 'Super+L must launch the app search rather than move focus right.\n' >&2
@@ -128,10 +136,6 @@ ln -s "$REPO_ROOT/assets/wallpapers/main-wallpaper.jpg" \
 cat > "$TEST_ROOT/bin/dms" <<'EOF'
 #!/usr/bin/env bash
 printf 'dms %s\n' "$*" >> "$TEST_LOG"
-if [[ "$1" == "run" ]]; then
-    printf 'mock DMS startup diagnostic\n' >&2
-    exit 0
-fi
 [[ "$*" == "ipc call wallpaper set "* ]]
 EOF
 cat > "$TEST_ROOT/bin/dms-greeter" <<'EOF'
@@ -156,11 +160,6 @@ cat > "$TEST_ROOT/bin/sleep" <<'EOF'
 exit 0
 EOF
 chmod +x "$TEST_ROOT/bin/"*
-PATH="$TEST_ROOT/bin:$PATH" HOME="$TEST_ROOT/home" \
-    bash "$REPO_ROOT/scripts/run-dms.sh"
-grep -Fq 'dms run' "$TEST_LOG"
-grep -Fq 'mock DMS startup diagnostic' "$TEST_ROOT/home/.local/state/donarch/dms-startup.log"
-
 PATH="$TEST_ROOT/bin:$PATH" HOME="$TEST_ROOT/home" \
     bash "$REPO_ROOT/scripts/start-niri-desktop.sh"
 grep -Fq 'dms ipc call wallpaper set' "$TEST_LOG"
